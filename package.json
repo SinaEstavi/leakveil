@@ -1,0 +1,62 @@
+{
+  "name": "leakveil",
+  "version": "0.1.0",
+  "description": "Offline, zero-dependency CLI to audit coding-agent transcripts for leaked secrets, inspect .env files safely without exposing values, generate cross-harness guard hooks, and scrub JSONL logs.",
+  "license": "MIT",
+  "author": "Sina Estavi",
+  "type": "module",
+  "bin": {
+    "leakveil": "./dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "SKILL.md",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "keywords": [
+    "security",
+    "secrets",
+    "cli",
+    "claude-code",
+    "codex",
+    "gemini-cli",
+    "cursor",
+    "dotenv",
+    "redaction",
+    "transcript-audit",
+    "sarif",
+    "hooks"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SinaEstavi/leakveil.git"
+  },
+  "bugs": {
+    "url": "https://github.com/SinaEstavi/leakveil/issues"
+  },
+  "homepage": "https://github.com/SinaEstavi/leakveil#readme",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node -e \"import('node:fs').then(f=>f.chmodSync('dist/cli.js',0o755))\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "demo": "npm run build && node dist/cli.js demo",
+    "prepublishOnly": "npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}
