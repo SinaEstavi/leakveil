@@ -1,0 +1,269 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" role="img" aria-labelledby="bp-title bp-desc">
+  <title id="bp-title">The Inference Credential Leak Surface — Defense-in-Depth Blueprint for Local Coding Agents</title>
+  <desc id="bp-desc">Four-zone systems architecture diagram showing the dual-exposure credential leak path, verified December 2026 4-harness hook capability matrix (Claude Code, OpenAI Codex CLI, Gemini CLI, Cursor), value-free leakveil keys escape hatch, short vs long secret hash-oracle split, and the five atomic JSONL scrubbing invariants.</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#060f19"/>
+      <stop offset="55%" stop-color="#08131f"/>
+      <stop offset="100%" stop-color="#0b1a2a"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#6f8dff" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="amberGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#e2a94b" stop-opacity="0.16"/>
+      <stop offset="50%" stop-color="#f0b345" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#e2a94b" stop-opacity="0.16"/>
+    </linearGradient>
+    <linearGradient id="sapphireCard" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#102033" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#0a1624" stop-opacity="0.96"/>
+    </linearGradient>
+    <linearGradient id="hazardCard" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#221914" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#141114" stop-opacity="0.96"/>
+    </linearGradient>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#9db0ff"/>
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#f0b345"/>
+    </marker>
+  </defs>
+
+  <style>
+    .sans { font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+    .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .title-amber { fill: #f0b345; font-size: 26px; font-weight: 800; letter-spacing: 0.4px; }
+    .title-white { fill: #e8eef0; font-size: 25px; font-weight: 500; }
+    .sec-head { fill: #e8eef0; font-size: 16px; font-weight: 700; }
+    .sec-amber { fill: #f0b345; font-size: 16px; font-weight: 700; }
+    .body { fill: #c6d4df; font-size: 12.5px; font-weight: 400; }
+    .muted { fill: #95a8b8; font-size: 11.5px; font-weight: 400; }
+    .th { fill: #9db0ff; font-size: 11.5px; font-weight: 700; letter-spacing: 0.3px; }
+    .td-strong { fill: #e8eef0; font-size: 12.5px; font-weight: 700; }
+    .td-code { fill: #9fd3e8; font-size: 11.5px; font-weight: 500; }
+    .td-text { fill: #d0dce5; font-size: 11.8px; font-weight: 400; }
+    .td-warn { fill: #f5c36c; font-size: 11.8px; font-weight: 600; }
+    .badge-num { fill: #f0b345; font-size: 13px; font-weight: 800; }
+    .rule-banner { fill: #f0b345; font-size: 20px; font-weight: 800; letter-spacing: 1px; }
+    .inv-title { fill: #e8eef0; font-size: 13.5px; font-weight: 700; }
+    .inv-body { fill: #a7bac9; font-size: 11.5px; font-weight: 400; }
+    .footer-txt { fill: #9fb0bb; font-size: 12.5px; font-weight: 500; }
+  </style>
+
+  <!-- Background & Architectural Frame -->
+  <rect width="1600" height="900" fill="url(#bgGrad)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+  <rect x="20" y="18" width="1560" height="864" rx="10" fill="none" stroke="#6f8dff" stroke-opacity="0.30" stroke-width="1.5"/>
+  <rect x="28" y="26" width="1544" height="848" rx="7" fill="none" stroke="#6f8dff" stroke-opacity="0.12" stroke-width="1"/>
+
+  <!-- Header Title Bar -->
+  <text x="52" y="64" class="sans title-amber">THE INFERENCE CREDENTIAL LEAK SURFACE</text>
+  <text x="646" y="64" class="sans title-white">— Defense-in-Depth Blueprint for Local Coding Agents</text>
+  <line x1="48" y1="80" x2="1552" y2="80" stroke="#6f8dff" stroke-opacity="0.28" stroke-width="1"/>
+
+  <!-- ========================================================= -->
+  <!-- ZONE 1: TOP DUAL-EXPOSURE FLOW (y: 96..292)               -->
+  <!-- ========================================================= -->
+  <!-- Box 1: Trigger -->
+  <rect x="52" y="114" width="320" height="148" rx="10" fill="url(#hazardCard)" stroke="#e2a94b" stroke-opacity="0.65" stroke-width="1.5"/>
+  <text x="72" y="142" class="sans sec-amber">1. Debugging Pressure Trigger</text>
+  <rect x="72" y="156" width="280" height="36" rx="6" fill="#08131f" stroke="#e2a94b" stroke-opacity="0.4"/>
+  <text x="86" y="179" class="mono td-warn">$ grep / cat / Read .env .dev.vars</text>
+  <text x="72" y="214" class="sans body">Under failing stack-trace pressure, advisory</text>
+  <text x="72" y="232" class="sans body">CLAUDE.md / AGENTS.md rules collapse.</text>
+  <text x="72" y="250" class="sans muted">Single tool call opens dual exposure instantly.</text>
+
+  <!-- Split Flow Paths -->
+  <path d="M 372 188 L 495 188 C 565 188, 575 138, 650 138 L 742 138" fill="none" stroke="#9db0ff" stroke-width="3" marker-end="url(#arrowBlue)"/>
+  <path d="M 372 196 L 495 196 C 565 196, 575 242, 650 242 L 742 242" fill="none" stroke="#f0b345" stroke-width="3" marker-end="url(#arrowAmber)"/>
+
+  <!-- Flow Labels -->
+  <rect x="394" y="152" width="142" height="24" rx="4" fill="#0c1a29" stroke="#6f8dff" stroke-opacity="0.4"/>
+  <text x="465" y="168" text-anchor="middle" class="sans th">DUAL EXPOSURE</text>
+  <text x="465" y="220" text-anchor="middle" class="sans muted">Bypasses .gitignore</text>
+  <text x="465" y="235" text-anchor="middle" class="sans muted">&amp; PR Gitleaks CI</text>
+
+  <!-- Box 2A: Upstream Cloud Exposure -->
+  <rect x="752" y="102" width="380" height="82" rx="10" fill="url(#sapphireCard)" stroke="#6f8dff" stroke-opacity="0.65" stroke-width="1.5"/>
+  <text x="772" y="128" class="sans sec-head">2A. Upstream Cloud Inference Exposure</text>
+  <text x="772" y="150" class="sans body">Raw secret bytes enter tool output payload, cross</text>
+  <text x="772" y="168" class="sans body">the network into model context &amp; prompt caches.</text>
+
+  <!-- Box 2B: Persistent Local Exposure -->
+  <rect x="752" y="198" width="380" height="84" rx="10" fill="url(#hazardCard)" stroke="#e2a94b" stroke-opacity="0.65" stroke-width="1.5"/>
+  <text x="772" y="224" class="sans sec-amber">2B. Persistent Local Disk Exposure</text>
+  <text x="772" y="246" class="sans body">Persists even under enterprise ZDR contracts in</text>
+  <text x="772" y="264" class="sans body">~/.claude, ~/.codex, ~/.gemini &amp; Cursor stores.</text>
+
+  <!-- Rightmost Local Stores Panel -->
+  <path d="M 1132 240 L 1188 240" fill="none" stroke="#f0b345" stroke-width="2.5" marker-end="url(#arrowAmber)"/>
+  <rect x="1198" y="102" width="350" height="180" rx="10" fill="url(#sapphireCard)" stroke="#6f8dff" stroke-opacity="0.45" stroke-width="1.5"/>
+  <text x="1218" y="130" class="sans sec-head">Unmonitored Local Persistence</text>
+  <rect x="1218" y="144" width="146" height="90" rx="7" fill="#07111c" stroke="#6f8dff" stroke-opacity="0.35"/>
+  <text x="1291" y="170" text-anchor="middle" class="mono td-code">*.jsonl</text>
+  <text x="1291" y="192" text-anchor="middle" class="sans body">Append-only</text>
+  <text x="1291" y="210" text-anchor="middle" class="sans muted">Session Transcripts</text>
+
+  <rect x="1382" y="144" width="146" height="90" rx="7" fill="#07111c" stroke="#e2a94b" stroke-opacity="0.45"/>
+  <text x="1455" y="170" text-anchor="middle" class="mono td-warn">SQLite WAL</text>
+  <text x="1455" y="192" text-anchor="middle" class="sans body">state.vscdb / DB</text>
+  <text x="1455" y="210" text-anchor="middle" class="sans muted">Read-Only Audit Only</text>
+
+  <text x="1218" y="262" class="sans muted">Indexed by workstation backups &amp; desktop search.</text>
+
+  <!-- ========================================================= -->
+  <!-- ZONE 2: MIDDLE LEFT — 4-HARNESS MATRIX (y: 306..626)      -->
+  <!-- ========================================================= -->
+  <text x="52" y="324" class="sans sec-head">4-Harness Verified Hook Capability Matrix (Verified Dec 2026)</text>
+  <rect x="52" y="336" width="760" height="278" rx="10" fill="url(#sapphireCard)" stroke="#6f8dff" stroke-opacity="0.45" stroke-width="1.5"/>
+
+  <!-- Table Header -->
+  <rect x="53" y="337" width="758" height="40" rx="9" fill="#12243a"/>
+  <text x="70" y="362" class="sans th">AGENT HARNESS</text>
+  <text x="224" y="362" class="sans th">CONFIG TARGET</text>
+  <text x="392" y="362" class="sans th">PRE-TOOL BARRIER</text>
+  <text x="596" y="362" class="sans th">POST-TOOL CAPABILITY</text>
+  <line x1="52" y1="377" x2="812" y2="377" stroke="#6f8dff" stroke-opacity="0.35"/>
+
+  <!-- Row 1: Claude Code -->
+  <text x="70" y="406" class="sans td-strong">Claude Code</text>
+  <text x="70" y="424" class="mono muted">(&gt;= v2.1.121)</text>
+  <text x="224" y="414" class="mono td-code">.claude/settings.json</text>
+  <text x="392" y="406" class="sans td-text">permissions.deny +</text>
+  <text x="392" y="424" class="sans td-text">PreToolUse exit 2 block</text>
+  <text x="596" y="406" class="sans td-text">Native-shape inline rewrite</text>
+  <text x="596" y="424" class="mono td-code">updatedToolOutput</text>
+  <line x1="68" y1="438" x2="796" y2="438" stroke="#6f8dff" stroke-opacity="0.18"/>
+
+  <!-- Row 2: Codex CLI -->
+  <text x="70" y="466" class="sans td-strong">OpenAI Codex CLI</text>
+  <text x="224" y="466" class="mono td-code">.codex/hooks.json</text>
+  <text x="392" y="466" class="sans td-text">PreToolUse exit 2 block</text>
+  <text x="596" y="460" class="sans td-text">Block decision + masked</text>
+  <text x="596" y="478" class="sans td-text">feedback &amp; rotate alert</text>
+  <line x1="68" y1="492" x2="796" y2="492" stroke="#6f8dff" stroke-opacity="0.18"/>
+
+  <!-- Row 3: Gemini CLI -->
+  <text x="70" y="520" class="sans td-strong">Gemini CLI</text>
+  <text x="224" y="520" class="mono td-code">.gemini/settings.json</text>
+  <text x="392" y="520" class="sans td-text">BeforeTool exit 2 deny</text>
+  <text x="596" y="514" class="sans td-text">AfterTool exit 2 / deny</text>
+  <text x="596" y="532" class="sans td-text">inline output replacement</text>
+  <line x1="68" y1="546" x2="796" y2="546" stroke="#6f8dff" stroke-opacity="0.18"/>
+
+  <!-- Row 4: Cursor -->
+  <text x="70" y="576" class="sans td-strong">Cursor</text>
+  <text x="224" y="576" class="mono td-code">.cursor/hooks.json</text>
+  <text x="392" y="570" class="sans td-text">preToolUse</text>
+  <text x="392" y="588" class="mono td-code">(failClosed: true)</text>
+  <text x="596" y="570" class="sans td-warn">postToolUse observational</text>
+  <text x="596" y="588" class="sans td-warn">alert ONLY (no rewrite)</text>
+
+  <!-- Matrix Footnote -->
+  <text x="52" y="634" class="sans muted">Universal rule: Fail-closed Pre-Tool denial is the mandatory primary boundary; Post-Tool hooks provide secondary defense.</text>
+
+  <!-- ========================================================= -->
+  <!-- ZONE 2: MIDDLE RIGHT A & B (x: 836..1548, y: 336..614)    -->
+  <!-- ========================================================= -->
+  <!-- Card A: Value-Free Escape Hatch -->
+  <rect x="836" y="336" width="346" height="278" rx="10" fill="url(#sapphireCard)" stroke="#e2a94b" stroke-opacity="0.55" stroke-width="1.5"/>
+  <circle cx="860" cy="362" r="12" fill="none" stroke="#f0b345" stroke-width="1.5"/>
+  <text x="860" y="367" text-anchor="middle" class="sans badge-num">A</text>
+  <text x="882" y="366" class="sans sec-head">Value-Free Escape Hatch</text>
+  <text x="882" y="384" class="sans muted">leakveil keys + auto-loaded SKILL.md</text>
+
+  <rect x="856" y="400" width="306" height="66" rx="7" fill="#07111c" stroke="#6f8dff" stroke-opacity="0.4"/>
+  <text x="1009" y="422" text-anchor="middle" class="mono td-code">$ leakveil keys .env</text>
+  <text x="1009" y="442" text-anchor="middle" class="sans body">Status · Shape (JWT/URL/PEM) · lengthBucket</text>
+  <text x="1009" y="458" text-anchor="middle" class="sans td-warn">ZERO value bytes, prefixes, suffixes, or hashes</text>
+
+  <line x1="1009" y1="466" x2="1009" y2="494" stroke="#f0b345" stroke-width="1.8" marker-end="url(#arrowAmber)"/>
+
+  <rect x="856" y="500" width="306" height="96" rx="7" fill="#131820" stroke="#e2a94b" stroke-opacity="0.45"/>
+  <text x="872" y="522" class="sans td-strong">Malformed-Line Side-Channel Guard</text>
+  <text x="872" y="542" class="sans body">Bare tokens lacking "=" are masked before print:</text>
+  <text x="1009" y="564" text-anchor="middle" class="mono" style="fill:#9fd3e8;font-size:10.3px;font-weight:500;">&lt;suspicious-name #1&gt;, &lt;suspicious-name #2&gt;</text>
+  <text x="872" y="584" class="sans muted">Prevents raw secrets posing as variable names.</text>
+
+  <!-- Card B: Short vs Long Secret Contract -->
+  <rect x="1202" y="336" width="346" height="278" rx="10" fill="url(#sapphireCard)" stroke="#e2a94b" stroke-opacity="0.55" stroke-width="1.5"/>
+  <circle cx="1226" cy="362" r="12" fill="none" stroke="#f0b345" stroke-width="1.5"/>
+  <text x="1226" y="367" text-anchor="middle" class="sans badge-num">B</text>
+  <text x="1248" y="366" class="sans sec-head">Hash-Oracle Split Contract</text>
+  <text x="1248" y="384" class="sans muted">SARIF 2.1.0 &amp; node:sqlite (readOnly: true)</text>
+
+  <!-- Short sub-card -->
+  <rect x="1220" y="400" width="148" height="196" rx="7" fill="#07111c" stroke="#e2a94b" stroke-opacity="0.45"/>
+  <text x="1294" y="424" text-anchor="middle" class="sans td-strong">Short / PEM</text>
+  <text x="1294" y="446" text-anchor="middle" class="sans body">&lt; 20 code points</text>
+  <text x="1294" y="464" text-anchor="middle" class="sans body">or multiline / PEM</text>
+  <line x1="1294" y1="478" x2="1294" y2="508" stroke="#f0b345" stroke-width="1.8" marker-end="url(#arrowAmber)"/>
+  <rect x="1238" y="514" width="112" height="32" rx="5" fill="#1b1815" stroke="#f0b345" stroke-opacity="0.6"/>
+  <text x="1294" y="535" text-anchor="middle" class="mono td-warn">****</text>
+  <text x="1294" y="566" text-anchor="middle" class="sans muted">Zero revealed chars</text>
+  <text x="1294" y="582" text-anchor="middle" class="sans muted">Zero SHA-256 hash</text>
+
+  <!-- Long sub-card -->
+  <rect x="1382" y="400" width="148" height="196" rx="7" fill="#07111c" stroke="#6f8dff" stroke-opacity="0.5"/>
+  <text x="1456" y="424" text-anchor="middle" class="sans td-strong">Long Token</text>
+  <text x="1456" y="446" text-anchor="middle" class="sans body">&gt;= 20 code points</text>
+  <text x="1456" y="464" text-anchor="middle" class="sans body">single-line secret</text>
+  <line x1="1456" y1="478" x2="1456" y2="508" stroke="#9db0ff" stroke-width="1.8" marker-end="url(#arrowBlue)"/>
+  <rect x="1396" y="514" width="120" height="32" rx="5" fill="#0f2035" stroke="#6f8dff" stroke-opacity="0.6"/>
+  <text x="1456" y="535" text-anchor="middle" class="mono td-code">****W3xY</text>
+  <text x="1456" y="566" text-anchor="middle" class="sans muted">+ 8-hex digest</text>
+  <text x="1456" y="582" text-anchor="middle" class="sans muted">Incident correlation</text>
+
+  <!-- ========================================================= -->
+  <!-- ZONE 3: RULE #1 BANNER + 5 ATOMIC SCRUB INVARIANTS        -->
+  <!-- ========================================================= -->
+  <rect x="52" y="654" width="1496" height="44" rx="8" fill="url(#amberGrad)" stroke="#f0b345" stroke-opacity="0.7" stroke-width="1.5"/>
+  <text x="800" y="683" text-anchor="middle" class="sans rule-banner">RULE #1: ROTATE AT PROVIDER FIRST — SCRUB LOCAL DISK SECOND</text>
+
+  <!-- 5 Invariant Pills -->
+  <g transform="translate(52, 714)">
+    <!-- 1 -->
+    <rect x="0" y="0" width="284" height="114" rx="9" fill="url(#sapphireCard)" stroke="#6f8dff" stroke-opacity="0.45"/>
+    <text x="16" y="28" class="sans inv-title">1. SQLite/WAL Refusal</text>
+    <text x="16" y="52" class="sans inv-body">Rejects mutation via suffix &amp; binary</text>
+    <text x="16" y="70" class="sans inv-body">magic headers (SQLite format 3</text>
+    <text x="16" y="88" class="sans inv-body">and WAL magic numbers).</text>
+
+    <!-- 2 -->
+    <rect x="303" y="0" width="284" height="114" rx="9" fill="url(#sapphireCard)" stroke="#6f8dff" stroke-opacity="0.45"/>
+    <text x="319" y="28" class="sans inv-title">2. Active Race Guard</text>
+    <text x="319" y="52" class="sans inv-body">Skips files modified within 60s and</text>
+    <text x="319" y="70" class="sans inv-body">re-verifies size, mtime, and inode</text>
+    <text x="319" y="88" class="sans inv-body">immediately prior to swap.</text>
+
+    <!-- 3 -->
+    <rect x="606" y="0" width="284" height="114" rx="9" fill="url(#sapphireCard)" stroke="#6f8dff" stroke-opacity="0.45"/>
+    <text x="622" y="28" class="sans inv-title">3. Lossless JSONL Patch</text>
+    <text x="622" y="52" class="sans inv-body">Patches matched JSON string literals</text>
+    <text x="622" y="70" class="sans inv-body">in place — preserves 64-bit integer</text>
+    <text x="622" y="88" class="sans inv-body">IDs and __proto__ keys verbatim.</text>
+
+    <!-- 4 -->
+    <rect x="909" y="0" width="284" height="114" rx="9" fill="url(#sapphireCard)" stroke="#6f8dff" stroke-opacity="0.45"/>
+    <text x="925" y="28" class="sans inv-title">4. Pre-Commit Parity</text>
+    <text x="925" y="52" class="sans inv-body">Re-parses every line and re-scans</text>
+    <text x="925" y="70" class="sans inv-body">for zero residual secrets plus exact</text>
+    <text x="925" y="88" class="sans inv-body">line-count parity before commit.</text>
+
+    <!-- 5 -->
+    <rect x="1212" y="0" width="284" height="114" rx="9" fill="url(#sapphireCard)" stroke="#6f8dff" stroke-opacity="0.45"/>
+    <text x="1228" y="28" class="sans inv-title">5. Atomic File Rename</text>
+    <text x="1228" y="52" class="sans inv-body">Writes mode-0600 non-.jsonl backup,</text>
+    <text x="1228" y="70" class="sans inv-body">writes same-dir temp file, calls fsync,</text>
+    <text x="1228" y="88" class="sans inv-body">and commits via atomic rename.</text>
+  </g>
+
+  <!-- Footer -->
+  <line x1="48" y1="844" x2="1552" y2="844" stroke="#6f8dff" stroke-opacity="0.24" stroke-width="1"/>
+  <text x="800" y="866" text-anchor="middle" class="sans footer-txt">
+    Sina Estavi  ·  sinaestavi.com/lab/leakveil  ·  MIT Reference Tool: github.com/SinaEstavi/leakveil  ·  Node &gt;= 22.13  ·  Zero Runtime Dependencies  ·  100% Offline
+  </text>
+</svg>

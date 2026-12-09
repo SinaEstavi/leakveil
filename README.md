@@ -162,6 +162,16 @@ Safety invariants:
 - Database connection URIs with embedded passwords (`postgres://`, `mysql://`, `mongodb://`, `redis://`, `amqp://`, etc.)
 - Generic high-entropy secret assignments cross-checked against `.env.example`
 
+## Architecture Blueprint & Companion Research
+
+![The Inference Credential Leak Surface — Defense-in-Depth Blueprint](./docs/architecture-blueprint.webp)
+
+- **Interactive Lab Kit (Video, 15-Slide PDF, 12-Question Quiz, 18 Flashcards):** [sinaestavi.com/lab/leakveil/](https://sinaestavi.com/lab/leakveil/)
+- **Canonical Systems Monograph:** [*The Inference Credential Leak Surface*](https://sinaestavi.com/lab/research/inference-credential-leak-surface/)
+- **31-Minute Architectural Deep Dive Podcast:** [sinaestavi.com/podcast/inference-credential-leak-surface-deep-dive/](https://sinaestavi.com/podcast/inference-credential-leak-surface-deep-dive/)
+- **Offline Study Guide & Vector Diagram:** [`docs/architecture-study-guide.md`](./docs/architecture-study-guide.md) · [`docs/architecture-blueprint.svg`](./docs/architecture-blueprint.svg)
+- **Machine-Readable Agent Skill:** [`SKILL.md`](./SKILL.md) (hosted copy: [sinaestavi.com/lab/skills/leakveil.md](https://sinaestavi.com/lab/skills/leakveil.md))
+
 ## Agent Skill
 
 This repository ships [SKILL.md](./SKILL.md) at the root so Claude Code, Codex CLI, Gemini CLI, and Cursor can learn to invoke `leakveil keys` instead of reading `.env` files directly.
