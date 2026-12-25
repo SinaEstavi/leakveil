@@ -103,12 +103,14 @@ test("hook-filter handles empty stdin, malformed JSON, and auto harness/stage de
   });
   assert.equal(emptyRes.status, 0);
 
-  // Malformed JSON on pre -> fail closed exit 2
+  // Malformed JSON on pre -> fail closed exit 2, fixed stderr without echoing raw input
   const badPre = spawnSync(process.execPath, [CLI_PATH, "hook-filter", "--stage", "pre"], {
-    input: "{not-json",
+    input: "{SECRET_SNIPPET_NOT_ECHOED",
     encoding: "utf8",
   });
   assert.equal(badPre.status, 2);
+  assert.equal(badPre.stderr, "leakveil hook-filter: invalid JSON payload on stdin\n");
+  assert.ok(!badPre.stderr.includes("SECRET_SNIPPET_NOT_ECHOED"));
 
   // Malformed JSON on post -> non-blocking exit 0
   const badPost = spawnSync(process.execPath, [CLI_PATH, "hook-filter", "--stage", "post"], {
@@ -135,6 +137,8 @@ test("hook-filter handles empty stdin, malformed JSON, and auto harness/stage de
   });
   assert.equal(autoCursor.harness, "cursor");
   assert.equal(autoCursor.stdoutJson?.permission, "deny");
+  assert.equal(typeof autoCursor.stdoutJson?.user_message, "string");
+  assert.equal(typeof autoCursor.stdoutJson?.agent_message, "string");
   assert.equal(autoCursor.exitCode, 2);
 });
 

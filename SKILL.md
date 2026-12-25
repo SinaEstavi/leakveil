@@ -53,7 +53,7 @@ leakveil guard gemini --write
 leakveil guard cursor --write
 ```
 
-Note on Claude Code, Codex CLI, & Cursor: Claude Code universal `hookSpecificOutput.updatedToolOutput` support requires `>= v2.1.121` and `"onFailure": "block"` requires `>= v2.1.295`. Codex CLI requires trusting new or changed hooks via `/hooks`, and replaces the tool result with the `reason` from strict `{"decision":"block","reason":"..."}` (no unknown fields allowed by Codex's `PostToolUse` schema). Cursor `postToolUse` hooks emit `additional_context` but remain observational only and cannot rewrite tool output before it enters model context; hard prevention in Cursor relies on `preToolUse` with `"failClosed": true`.
+Note on Claude Code, Codex CLI, & Cursor: Claude Code universal `hookSpecificOutput.updatedToolOutput` support applies to successful tool calls on `>= v2.1.121`; `"onFailure": "block"` (`>= v2.1.295`) fails closed only on `PreToolUse` (a failed `PostToolUse` hook leaves raw output visible). Failed Claude Code commands fire `PostToolUseFailure`, where `leakveil` emits a masked rotation warning via `additionalContext` only. Codex CLI requires trusting new or changed hooks via `/hooks`, leaves hook-failure blocking opt-in, and replaces the tool result with the `reason` from strict `{"decision":"block","reason":"..."}` (no unknown fields allowed). Cursor `postToolUse` hooks emit strictly `additional_context` and remain observational only for standard tools; hard prevention in Cursor relies on `preToolUse` with `"failClosed": true` (MCP `updated_mcp_tool_output` is not emitted in v0.1.1).
 
 ## Scrubbing JSONL Transcripts (Opt-In)
 

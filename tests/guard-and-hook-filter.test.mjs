@@ -61,9 +61,11 @@ test("guard generates dated configs for all 4 harnesses and documents Cursor obs
     assert.ok(claude.config.permissions.deny.includes("Write(**/.dev.vars)"));
     assert.ok(claude.notes.some((n) => n.includes("v2.1.121")));
     assert.ok(claude.notes.some((n) => n.includes("v2.1.295")));
-    assert.equal(claude.config.hooks.PreToolUse[0].matcher, "Read|Edit|MultiEdit|Write|Bash|Grep|Glob");
+    assert.equal(claude.config.hooks.PreToolUse[0].matcher, "Read|Edit|MultiEdit|Write|Bash|PowerShell|Grep|Glob");
     assert.equal(claude.config.hooks.PreToolUse[0].hooks[0].onFailure, "block");
-    assert.equal(claude.config.hooks.PostToolUse[0].hooks[0].onFailure, "block");
+    assert.equal(claude.config.hooks.PostToolUse[0].matcher, "Bash|PowerShell|Read|Grep|WebFetch|mcp__.*");
+    assert.equal(claude.config.hooks.PostToolUse[0].hooks[0].onFailure, undefined);
+    assert.equal(claude.config.hooks.PostToolUseFailure[0].matcher, "Bash|PowerShell|Read|Grep|WebFetch|mcp__.*");
   });
 });
 
@@ -210,7 +212,46 @@ test("hook-filter blocks direct Read tool on secret files and allows safe templa
       { harness: "claude", stage: "pre" }
     );
     assert.equal(allowedEdit.action, "allow", `Expected ${editTool} on .env.example to be allowed`);
+
+    const allowedSourceWithSecretBody = evaluateHookPayload(
+      {
+        hook_event_name: "PreToolUse",
+        tool_name: editTool,
+        tool_input: {
+          file_path: "/workspace/app/src/app.ts",
+          old_string: "const oldVal = '.env'",
+          new_string: "const newVal = 'cat .env'",
+          content: "export const note = 'never read .env';",
+        },
+      },
+      { harness: "claude", stage: "pre" }
+    );
+    assert.equal(allowedSourceWithSecretBody.action, "allow", `Expected ${editTool} on src/app.ts to be allowed`);
   }
+
+  // Claude PowerShell pre-tool blocking
+  const psBlocked = evaluateHookPayload(
+    {
+      hook_event_name: "PreToolUse",
+      tool_name: "PowerShell",
+      tool_input: { command: "Get-Content deploy\\.env" },
+    },
+    { harness: "claude", stage: "pre" }
+  );
+  assert.equal(psBlocked.action, "block");
+  assert.equal(psBlocked.exitCode, 2);
+
+  // Cursor preToolUse allow emits {"permission":"allow"} for failClosed: true compatibility
+  const cursorAllowProc = runHookFilterCli(
+    {
+      hook_event_name: "preToolUse",
+      tool_name: "Bash",
+      tool_input: { command: "ls -la" },
+    },
+    ["--harness", "cursor", "--stage", "pre"]
+  );
+  assert.equal(cursorAllowProc.status, 0);
+  assert.deepEqual(JSON.parse(cursorAllowProc.stdout), { permission: "allow" });
 });
 
 test("hook-filter post-tool redacts leaked secrets for Claude, Codex, Gemini, and warns for Cursor", () => {
@@ -259,16 +300,44 @@ test("hook-filter post-tool redacts leaked secrets for Claude, Codex, Gemini, an
   assert.ok(!geminiProc.stderr.includes(synthKey));
   assert.ok(!geminiProc.stdout.includes(shortSec));
 
-  // Cursor: observational only warning with additional_context, exit 0, no raw secrets
+  // Claude Code PostToolUseFailure: scans `error` field, emits masked additionalContext warning only
+  const failProc = runHookFilterCli(
+    {
+      hook_event_name: "PostToolUseFailure",
+      tool_name: "Bash",
+      error: `Exit code 1\nOPENAI_API_KEY=${synthKey}`,
+    },
+    ["--harness", "claude", "--stage", "post"]
+  );
+  assert.equal(failProc.status, 0);
+  const failJson = JSON.parse(failProc.stdout);
+  assert.equal(failJson.hookSpecificOutput.hookEventName, "PostToolUseFailure");
+  assert.match(failJson.hookSpecificOutput.additionalContext, /PostToolUseFailure cannot replace raw error output/);
+  assert.ok(!failProc.stdout.includes(synthKey));
+  assert.ok(!failProc.stderr.includes(synthKey));
+
+  // Claude Code PowerShell PostToolUse redaction
+  const psPostProc = runHookFilterCli(
+    {
+      hook_event_name: "PostToolUse",
+      tool_name: "PowerShell",
+      tool_response: leakyOutput,
+    },
+    ["--harness", "claude", "--stage", "post"]
+  );
+  assert.equal(psPostProc.status, 0);
+  assert.match(JSON.parse(psPostProc.stdout).hookSpecificOutput.updatedToolOutput, /\[REDACTED:openai-api-key:/);
+  assert.ok(!psPostProc.stdout.includes(synthKey));
+
+  // Cursor: strictly { additional_context } only, observational warning for standard tools, exit 0, no raw secrets
   const cursorProc = runHookFilterCli(
     { hook_event_name: "postToolUse", tool_name: "shell", tool_output: leakyOutput },
     ["--harness", "cursor", "--stage", "post"]
   );
   assert.equal(cursorProc.status, 0);
   const cursorJson = JSON.parse(cursorProc.stdout);
-  assert.equal(cursorJson.observed, true);
-  assert.equal(cursorJson.additional_context, cursorJson.warning);
-  assert.match(cursorJson.warning, /observational only/i);
+  assert.deepEqual(Object.keys(cursorJson), ["additional_context"]);
+  assert.match(cursorJson.additional_context, /cannot rewrite standard tool output/i);
   assert.ok(!cursorProc.stdout.includes(synthKey));
   assert.ok(!cursorProc.stderr.includes(synthKey));
 });

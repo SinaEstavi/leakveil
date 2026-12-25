@@ -291,12 +291,8 @@ async function handleHookFilter(argv: string[]): Promise<number> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawStdin);
-  } catch (err) {
-    process.stderr.write(
-      `leakveil hook-filter: invalid JSON payload on stdin (${
-        err instanceof Error ? err.message : String(err)
-      })\n`
-    );
+  } catch {
+    process.stderr.write("leakveil hook-filter: invalid JSON payload on stdin\n");
     return stage === "pre" ? 2 : 0;
   }
 

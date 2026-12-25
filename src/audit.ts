@@ -178,12 +178,6 @@ function collectFilesFromDir(
         continue;
       }
       if (fileStat.size === 0) continue;
-      if (fileStat.size > MAX_SCAN_FILE_BYTES) {
-        warnings.push(
-          `${OVERSIZED_SKIP_PREFIX} (${Math.round(fileStat.size / (1024 * 1024))} MB): ${fullPath}`
-        );
-        continue;
-      }
 
       const kind = classifyFileKind(fullPath, allowedKinds === "custom");
       if (!kind) continue;
@@ -197,6 +191,13 @@ function collectFilesFromDir(
         continue;
       }
       if (allowedKinds === "harness" && harness === "gemini" && kind !== "json" && kind !== "jsonl") {
+        continue;
+      }
+
+      if (fileStat.size > MAX_SCAN_FILE_BYTES) {
+        warnings.push(
+          `${OVERSIZED_SKIP_PREFIX} (${Math.round(fileStat.size / (1024 * 1024))} MB): ${fullPath}`
+        );
         continue;
       }
 

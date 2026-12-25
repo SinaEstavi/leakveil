@@ -128,6 +128,7 @@ const DIRECT_FILE_TOOLS = new Set([
 
 const SHELL_TOOLS = new Set([
   "bash",
+  "powershell",
   "shell",
   "shell_command",
   "exec_command",
@@ -638,7 +639,15 @@ function extractToolInput(payload: Record<string, unknown>): Record<string, unkn
 }
 
 function extractPostToolValue(payload: Record<string, unknown>): unknown {
-  for (const key of ["tool_response", "tool_output", "toolOutput", "output", "response", "result"]) {
+  for (const key of [
+    "tool_response",
+    "tool_output",
+    "toolOutput",
+    "output",
+    "response",
+    "result",
+    "error",
+  ]) {
     const val = payload[key];
     if (val !== undefined && val !== null) {
       return val;
@@ -897,6 +906,7 @@ export function evaluateHookPayload(
         stage: "pre",
         action: "allow",
         exitCode: 0,
+        ...(harness === "cursor" ? { stdoutJson: { permission: "allow" } } : {}),
         findings: [],
       };
     }
@@ -909,10 +919,8 @@ export function evaluateHookPayload(
       harness === "cursor"
         ? {
             permission: "deny",
-            decision: "deny",
-            userMessage: reason,
-            agentMessage: reason,
-            reason,
+            user_message: reason,
+            agent_message: reason,
           }
         : {
             decision: "deny",
@@ -960,6 +968,28 @@ export function evaluateHookPayload(
   }));
 
   if (harness === "claude") {
+    const eventName = String(payload["hook_event_name"] ?? payload["event"] ?? "");
+    if (eventName === "PostToolUseFailure") {
+      const warning =
+        `leakveil observed ${matches.length} leaked secret(s) in Claude Code PostToolUseFailure output ` +
+        `(${maskedFindings.map((f) => `${f.ruleId}:${f.fingerprint}`).join(", ")}). ` +
+        `PostToolUseFailure cannot replace raw error output; rotate exposed credentials immediately.`;
+      return {
+        harness,
+        stage: "post",
+        action: "observe",
+        exitCode: 0,
+        reason: warning,
+        stdoutJson: {
+          hookSpecificOutput: {
+            hookEventName: "PostToolUseFailure",
+            additionalContext: warning,
+          },
+        },
+        stderrMessage: warning,
+        findings: maskedFindings,
+      };
+    }
     return {
       harness,
       stage: "post",
@@ -1019,11 +1049,11 @@ export function evaluateHookPayload(
     };
   }
 
-  // Cursor postToolUse is observational only
+  // Cursor postToolUse is observational only for standard tools
   const warning =
     `leakveil observed ${matches.length} leaked secret(s) in Cursor postToolUse output ` +
     `(${maskedFindings.map((f) => `${f.ruleId}:${f.fingerprint}`).join(", ")}). ` +
-    `Cursor postToolUse is observational only and cannot rewrite tool output; rotate exposed credentials immediately.`;
+    `Cursor postToolUse cannot rewrite standard tool output; rotate exposed credentials immediately.`;
 
   return {
     harness: "cursor",
@@ -1033,9 +1063,6 @@ export function evaluateHookPayload(
     reason: warning,
     stdoutJson: {
       additional_context: warning,
-      observed: true,
-      warning,
-      findings: maskedFindings,
     },
     stderrMessage: warning,
     findings: maskedFindings,
