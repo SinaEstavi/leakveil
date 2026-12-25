@@ -3,7 +3,7 @@ import path from "node:path";
 import { scanText, shannonEntropy } from "./detectors.js";
 import type { EnvFileReport, EnvKeyInfo, KeysReport, ValueShape } from "./types.js";
 
-const PACKAGE_VERSION = "0.1.0";
+const PACKAGE_VERSION = "0.1.1";
 
 const DEFAULT_ENV_CANDIDATES = [
   ".env",

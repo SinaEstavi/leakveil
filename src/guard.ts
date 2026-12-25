@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { GuardPlanItem, GuardResult, SupportedHarness } from "./types.js";
 
-export const GUARD_LAST_VERIFIED = "2026-12-08";
+export const GUARD_LAST_VERIFIED = "2026-12-25";
 
 const ALL_HARNESSES: readonly SupportedHarness[] = [
   "claude",
@@ -49,11 +49,12 @@ function buildClaudeConfig(): GuardPlanItem {
       hooks: {
         PreToolUse: [
           {
-            matcher: "Read|Bash|Grep|Glob",
+            matcher: "Read|Edit|MultiEdit|Write|Bash|Grep|Glob",
             hooks: [
               {
                 type: "command",
                 command: "leakveil hook-filter --harness claude --stage pre",
+                onFailure: "block",
               },
             ],
           },
@@ -65,6 +66,7 @@ function buildClaudeConfig(): GuardPlanItem {
               {
                 type: "command",
                 command: "leakveil hook-filter --harness claude --stage post",
+                onFailure: "block",
               },
             ],
           },
@@ -73,7 +75,8 @@ function buildClaudeConfig(): GuardPlanItem {
     },
     notes: [
       "Denies direct Read, Edit, MultiEdit, and Write access to .env* and .dev.vars, plus Read access to *.pem and *.key.",
-      "PreToolUse exits with code 2 on secret file reads/shell dumps and directs the agent to run `leakveil keys`.",
+      "PreToolUse matches Read, Edit, MultiEdit, Write, Bash, Grep, and Glob, exits with code 2 on secret file access/shell dumps, and directs the agent to run `leakveil keys`.",
+      "Sets `\"onFailure\": \"block\"` on PreToolUse and PostToolUse hooks so hook crashes fail closed (requires Claude Code >= v2.1.295).",
       "PostToolUse returns `hookSpecificOutput.updatedToolOutput` preserving the native `tool_response` shape (object, array, or string) with detected secrets redacted (supported universally for all tools in Claude Code >= v2.1.121).",
     ],
   };
@@ -112,8 +115,9 @@ function buildCodexConfig(): GuardPlanItem {
       },
     },
     notes: [
+      "Trust new or changed hooks in Codex CLI with `/hooks` before they execute.",
       "PreToolUse exits with code 2 to block raw .env/.dev.vars reads and shell secret dumps.",
-      "PostToolUse emits `decision: \"block\"` with redacted feedback when secrets appear in tool output.",
+      "PostToolUse emits strict `{\"decision\":\"block\",\"reason\":\"...\"}` (no unknown fields) so Codex accepts the response and replaces the tool result with the redacted feedback.",
     ],
   };
 }
@@ -185,7 +189,7 @@ function buildCursorConfig(): GuardPlanItem {
     },
     notes: [
       "preToolUse runs with `failClosed: true` for hard blocking of raw .env/.dev.vars reads.",
-      "IMPORTANT: Cursor `postToolUse` is observational only; it alerts on leaked secrets for immediate rotation but cannot rewrite tool output already returned to the agent.",
+      "IMPORTANT: Cursor `postToolUse` emits `additional_context` alongside the warning, but remains observational only; it alerts on leaked secrets for immediate rotation and cannot rewrite tool output already returned to the agent.",
     ],
   };
 }

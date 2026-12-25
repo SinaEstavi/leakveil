@@ -2,6 +2,16 @@
 
 All notable changes to `leakveil` are documented in this file.
 
+## [0.1.1] - 2026-12-25
+
+### Fixed
+- **Security (P0):** Removed non-schema fields (`redactedOutput`, `findings`) from Codex CLI `PostToolUse` stdout JSON in `src/hook-filter.ts`. Previously Codex's strict `#[serde(deny_unknown_fields)]` / `additionalProperties: false` schema rejected the payload as invalid, marked the hook failed, and passed raw secret output to the model. Output now strictly matches `{"decision":"block","reason":"..."}`.
+- Added `Edit`, `MultiEdit`, and `Write` to Claude Code's `PreToolUse` matcher (`src/guard.ts`) and `DIRECT_FILE_TOOLS` (`src/hook-filter.ts`).
+- Added `"onFailure": "block"` to generated Claude Code `PreToolUse` and `PostToolUse` command hooks (`src/guard.ts`; requires Claude Code `>= v2.1.295`).
+- Added `additional_context` containing the observational warning to Cursor `postToolUse` stdout JSON (`src/hook-filter.ts`) while keeping the observational-only disclosure.
+- `leakveil audit` now marks text status `INCOMPLETE` and exits with code `2` (instead of `0`) when no findings are reported but one or more files exceeded the 50 MB scan limit (`src/audit.ts`, `src/cli.ts`).
+- Updated `GUARD_LAST_VERIFIED` to `2026-12-25` and clarified Codex `/hooks` trust requirement and `PostToolUse` result-replacement behavior in `README.md` and `SKILL.md`.
+
 ## [0.1.0] - 2026-12-08
 
 ### Added

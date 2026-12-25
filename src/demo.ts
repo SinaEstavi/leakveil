@@ -161,7 +161,7 @@ export function runDemo(): string {
     );
 
     sections.push("======================================================================");
-    sections.push("leakveil v0.1.0 -- Offline Sandbox Demo (zero API keys, zero telemetry)");
+    sections.push("leakveil v0.1.1 -- Offline Sandbox Demo (zero API keys, zero telemetry)");
     sections.push("======================================================================");
 
     // Step 1: leakveil keys

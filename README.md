@@ -10,7 +10,7 @@ Coding agents frequently run `cat .env`, `grep KEY .dev.vars`, or read local con
 
 `leakveil` addresses all three parts of the problem offline:
 
-1. **Prevent**: `leakveil keys` lets agents verify `.env` keys, presence, value shapes, and `.env.example` parity without ever seeing a single secret byte. `leakveil guard` + `leakveil hook-filter` block raw `.env`/`.dev.vars`/key reads across all four harnesses and apply each harness's native post-tool protection (inline native-shape `updatedToolOutput` redaction on Claude Code `>= v2.1.121`, `PostToolUse` block/feedback on Codex CLI, `AfterTool` deny/exit-2 replacement on Gemini CLI, and observational leak warnings on Cursor).
+1. **Prevent**: `leakveil keys` lets agents verify `.env` keys, presence, value shapes, and `.env.example` parity without ever seeing a single secret byte. `leakveil guard` + `leakveil hook-filter` block raw `.env`/`.dev.vars`/key reads across all four harnesses and apply each harness's native post-tool protection (inline native-shape `updatedToolOutput` redaction on Claude Code `>= v2.1.121` with `"onFailure": "block"` on `>= v2.1.295`, strict `{"decision":"block","reason":"..."}` replacement on Codex CLI once trusted via `/hooks`, `AfterTool` deny/exit-2 replacement on Gemini CLI, and observational `additional_context` leak warnings on Cursor).
 2. **Audit**: `leakveil audit` scans local transcripts (including Codex/Cursor SQLite stores via Node's built-in `node:sqlite` in strict read-only mode) and produces a masked inventory plus official provider key-rotation URLs.
 3. **Scrub (Opt-In)**: `leakveil scrub` safely redacts JSONL transcripts (dry-run by default, `0600` backup, JSON and line-count verification, `fsync` + atomic `rename`, explicit refusal on SQLite/WAL files).
 
@@ -35,7 +35,7 @@ npm link
 leakveil demo
 ```
 
-> **npm registry availability:** `npm install -g leakveil` and `npx leakveil` will become available upon the first npm registry release (`v0.1.0`). Until then, build and run from source as shown above.
+> **npm registry availability:** `npm install -g leakveil` and `npx leakveil` will become available upon the first npm registry release (`v0.1.1`). Until then, build and run from source as shown above.
 
 ## Commands
 
@@ -74,9 +74,9 @@ leakveil audit ./transcripts --format sarif > results.sarif
 ```
 
 Exit codes:
-- `0`: clean (no secrets detected)
+- `0`: clean (no secrets detected and no files skipped)
 - `1`: one or more secrets detected (CI-friendly)
-- `2`: invalid CLI usage or fatal error
+- `2`: invalid CLI usage, fatal error, or incomplete scan (e.g., one or more files exceeded the 50 MB limit and were skipped with no findings)
 
 SQLite safety:
 - Databases are opened strictly with `new DatabaseSync(file, { readOnly: true })`.
@@ -84,7 +84,7 @@ SQLite safety:
 
 ### `leakveil guard <harness|all> [--dir <project>] [--write]`
 
-Generates dated (`lastVerified: "2026-12-08"`) hook and deny configurations. Prints to stdout by default; pass `--write` to merge cleanly into existing config files without overwriting unrelated settings or third-party hooks.
+Generates dated (`lastVerified: "2026-12-25"`) hook and deny configurations. Prints to stdout by default; pass `--write` to merge cleanly into existing config files without overwriting unrelated settings or third-party hooks.
 
 ```bash
 leakveil guard all
@@ -96,12 +96,12 @@ leakveil guard cursor --dir . --write
 
 | Harness | Target File | Pre-Tool Blocking | Post-Tool Capability & Behavior |
 | --- | --- | --- | --- |
-| Claude Code (`>= v2.1.121`) | `.claude/settings.json` | `permissions.deny` (`Read`/`Edit`/`MultiEdit`/`Write`) + `PreToolUse` exit-2 | **Inline rewrite (native shape):** `PostToolUse` emits `hookSpecificOutput.updatedToolOutput` preserving the native `tool_response` shape (structured object, array, or string) so Claude Code `>= v2.1.121` applies the redacted replacement across all tools |
-| Codex CLI | `.codex/hooks.json` | `PreToolUse` exit-2 | **Block + redacted feedback:** `PostToolUse` emits `{"decision":"block","reason":"..."}` with redacted feedback (does not silently rewrite raw tool output in place) |
+| Claude Code (`>= v2.1.121` / `>= v2.1.295` for `onFailure`) | `.claude/settings.json` | `permissions.deny` (`Read`/`Edit`/`MultiEdit`/`Write`) + `PreToolUse` (`Read`/`Edit`/`MultiEdit`/`Write`/`Bash`/`Grep`/`Glob`) exit-2 + `"onFailure": "block"` | **Inline rewrite (native shape):** `PostToolUse` (`"onFailure": "block"`) emits `hookSpecificOutput.updatedToolOutput` preserving the native `tool_response` shape (structured object, array, or string) so Claude Code `>= v2.1.121` applies the redacted replacement across all tools |
+| Codex CLI | `.codex/hooks.json` | `PreToolUse` exit-2 (requires trusting hooks via `/hooks`) | **Block + result replacement:** `PostToolUse` emits strict `{"decision":"block","reason":"..."}` (no unknown fields) so Codex replaces the tool result with the redacted feedback |
 | Gemini CLI | `.gemini/settings.json` | `BeforeTool` exit-2 | **Deny / exit-2 replacement:** `AfterTool` exits with code `2` and emits `{"decision":"deny","reason":"..."}` to replace tool output with the redacted reason |
-| Cursor | `.cursor/hooks.json` | `preToolUse` with `"failClosed": true` | **Observational warning only:** `postToolUse` detects leaks and warns for immediate key rotation, but cannot rewrite tool output before it enters model context (hard prevention relies on `preToolUse` with `"failClosed": true`) |
+| Cursor | `.cursor/hooks.json` | `preToolUse` with `"failClosed": true` | **Observational warning only:** `postToolUse` detects leaks and returns `additional_context` warning text for immediate key rotation, but cannot rewrite tool output before it enters model context (hard prevention relies on `preToolUse` with `"failClosed": true`) |
 
-> **Post-tool capability note:** Universal native-shape `hookSpecificOutput.updatedToolOutput` rewriting across all tools requires **Claude Code `>= v2.1.121`**. Gemini CLI supports `AfterTool` deny/exit-2 replacement, Codex CLI provides `PostToolUse` `decision: "block"` feedback, and Cursor `postToolUse` is observational only. Pre-tool blocking (`permissions.deny` / `PreToolUse` / `BeforeTool` / `preToolUse` `failClosed: true`) and `leakveil keys` remain the primary defense across all versions and harnesses.
+> **Post-tool capability note:** Universal native-shape `hookSpecificOutput.updatedToolOutput` rewriting across all tools requires **Claude Code `>= v2.1.121`** (and fail-closed `"onFailure": "block"` requires **Claude Code `>= v2.1.295`**). Codex CLI replaces the tool result with the `reason` string from strict `{"decision":"block","reason":"..."}` (new or changed hooks must be trusted with `/hooks`). Gemini CLI supports `AfterTool` deny/exit-2 replacement. Cursor `postToolUse` emits `additional_context` but remains observational only (cannot rewrite tool output in place). Pre-tool blocking (`permissions.deny` / `PreToolUse` / `BeforeTool` / `preToolUse` `failClosed: true`) and `leakveil keys` remain the primary defense across all versions and harnesses.
 
 ### `leakveil hook-filter`
 
@@ -114,7 +114,7 @@ echo '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command"
 
 - Blocks direct file reads and shell commands (`cat`, `grep`, `rg`, `sed`, `awk`, `Get-Content`, `printenv`, `bash -c`, etc., including Windows backslash paths like `deploy\.env`) targeting `.env*`, `.dev.vars`, `*.pem`, `*.key`, and similar secret files, while allowing safe templates such as `.env.example`.
 - Instructs the agent with exit code `2` to run `leakveil keys` instead.
-- Scans and redacts detected secret values in post-tool outputs using each harness's native protocol (preserving native `tool_response` object/array/string shape for Claude Code `hookSpecificOutput.updatedToolOutput`, `decision: "block"` feedback for Codex CLI, `decision: "deny"` + exit-2 replacement for Gemini CLI, and observational warnings for Cursor).
+- Scans and redacts detected secret values in post-tool outputs using each harness's native protocol (preserving native `tool_response` object/array/string shape for Claude Code `hookSpecificOutput.updatedToolOutput`, strict `{"decision":"block","reason":"..."}` with no extra fields for Codex CLI, `decision: "deny"` + exit-2 replacement for Gemini CLI, and observational `additional_context` warnings for Cursor).
 
 ### `leakveil scrub <file.jsonl> [--apply] [--force] [--backup-dir <dir>]`
 

@@ -39,7 +39,7 @@ leakveil audit --format sarif > leakveil.sarif
 
 - `leakveil audit` is 100% read-only (SQLite stores are opened strictly read-only).
 - Output never includes raw secrets: secrets `< 20` code points (and multiline/PEM blocks) emit `****` only with no SHA-256 hash; single-line secrets `>= 20` code points emit `****` + last 4 characters and an 8-hex SHA-256 fingerprint.
-- Exit code is `0` when clean, `1` when leaks are detected.
+- Exit code is `0` when clean, `1` when leaks are detected, and `2` on invalid usage, fatal error, or incomplete scan (e.g., files exceeding 50 MB were skipped with no findings).
 
 ## Generating Cross-Harness Guard Hooks
 
@@ -53,7 +53,7 @@ leakveil guard gemini --write
 leakveil guard cursor --write
 ```
 
-Note on Claude Code & Cursor: Claude Code universal `hookSpecificOutput.updatedToolOutput` support requires Claude Code `>= v2.1.121`. Cursor `postToolUse` hooks are observational only and cannot rewrite tool output before it enters model context; hard prevention in Cursor relies on `preToolUse` with `"failClosed": true`.
+Note on Claude Code, Codex CLI, & Cursor: Claude Code universal `hookSpecificOutput.updatedToolOutput` support requires `>= v2.1.121` and `"onFailure": "block"` requires `>= v2.1.295`. Codex CLI requires trusting new or changed hooks via `/hooks`, and replaces the tool result with the `reason` from strict `{"decision":"block","reason":"..."}` (no unknown fields allowed by Codex's `PostToolUse` schema). Cursor `postToolUse` hooks emit `additional_context` but remain observational only and cannot rewrite tool output before it enters model context; hard prevention in Cursor relies on `preToolUse` with `"failClosed": true`.
 
 ## Scrubbing JSONL Transcripts (Opt-In)
 

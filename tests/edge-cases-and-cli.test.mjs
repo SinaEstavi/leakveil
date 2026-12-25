@@ -185,14 +185,14 @@ test("guard --write creates codex, gemini, and cursor config files cleanly", () 
     assert.ok(Array.isArray(geminiCfg.hooks.AfterTool));
 
     const codexCfg = JSON.parse(fs.readFileSync(path.join(dir, ".codex", "hooks.json"), "utf8"));
-    assert.equal(codexCfg.lastVerified, "2026-12-08");
+    assert.equal(codexCfg.lastVerified, "2026-12-25");
   });
 });
 
 test("CLI --version, --help, subcommand help, and invalid argument exit codes work properly", () => {
   const ver = spawnSync(process.execPath, [CLI_PATH, "--version"], { encoding: "utf8" });
   assert.equal(ver.status, 0);
-  assert.equal(ver.stdout.trim(), "0.1.0");
+  assert.equal(ver.stdout.trim(), "0.1.1");
 
   const help = spawnSync(process.execPath, [CLI_PATH, "--help"], { encoding: "utf8" });
   assert.equal(help.status, 0);

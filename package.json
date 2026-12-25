@@ -1,6 +1,6 @@
 {
   "name": "leakveil",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Offline, zero-dependency CLI to audit coding-agent transcripts for leaked secrets, inspect .env files safely without exposing values, generate cross-harness guard hooks, and scrub JSONL logs.",
   "license": "MIT",
   "author": "Sina Estavi",

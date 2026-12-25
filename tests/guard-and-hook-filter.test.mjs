@@ -60,6 +60,10 @@ test("guard generates dated configs for all 4 harnesses and documents Cursor obs
     assert.ok(claude.config.permissions.deny.includes("MultiEdit(**/.dev.vars)"));
     assert.ok(claude.config.permissions.deny.includes("Write(**/.dev.vars)"));
     assert.ok(claude.notes.some((n) => n.includes("v2.1.121")));
+    assert.ok(claude.notes.some((n) => n.includes("v2.1.295")));
+    assert.equal(claude.config.hooks.PreToolUse[0].matcher, "Read|Edit|MultiEdit|Write|Bash|Grep|Glob");
+    assert.equal(claude.config.hooks.PreToolUse[0].hooks[0].onFailure, "block");
+    assert.equal(claude.config.hooks.PostToolUse[0].hooks[0].onFailure, "block");
   });
 });
 
@@ -184,6 +188,29 @@ test("hook-filter blocks direct Read tool on secret files and allows safe templa
   );
   assert.equal(allowedRead.action, "allow");
   assert.equal(allowedRead.exitCode, 0);
+
+  for (const editTool of ["Edit", "MultiEdit", "Write"]) {
+    const blockedEdit = evaluateHookPayload(
+      {
+        hook_event_name: "PreToolUse",
+        tool_name: editTool,
+        tool_input: { file_path: "/workspace/app/.env" },
+      },
+      { harness: "claude", stage: "pre" }
+    );
+    assert.equal(blockedEdit.action, "block", `Expected ${editTool} on .env to be blocked`);
+    assert.equal(blockedEdit.exitCode, 2);
+
+    const allowedEdit = evaluateHookPayload(
+      {
+        hook_event_name: "PreToolUse",
+        tool_name: editTool,
+        tool_input: { file_path: "/workspace/app/.env.example" },
+      },
+      { harness: "claude", stage: "pre" }
+    );
+    assert.equal(allowedEdit.action, "allow", `Expected ${editTool} on .env.example to be allowed`);
+  }
 });
 
 test("hook-filter post-tool redacts leaked secrets for Claude, Codex, Gemini, and warns for Cursor", () => {
@@ -203,14 +230,19 @@ test("hook-filter post-tool redacts leaked secrets for Claude, Codex, Gemini, an
   assert.ok(!claudeProc.stdout.includes(synthKey));
   assert.ok(!claudeProc.stdout.includes(shortSec));
 
-  // Codex CLI: decision: "block", exit 0
+  // Codex CLI: strict { decision, reason } ONLY (additionalProperties: false in Codex schema), exit 0
   const codexProc = runHookFilterCli(
     { hook_event_name: "PostToolUse", tool_name: "shell", tool_output: leakyOutput },
     ["--harness", "codex", "--stage", "post"]
   );
   assert.equal(codexProc.status, 0);
   const codexJson = JSON.parse(codexProc.stdout);
+  assert.deepEqual(Object.keys(codexJson).sort(), ["decision", "reason"]);
   assert.equal(codexJson.decision, "block");
+  assert.equal(typeof codexJson.reason, "string");
+  assert.ok(!("redactedOutput" in codexJson));
+  assert.ok(!("findings" in codexJson));
+  assert.match(codexJson.reason, /\[REDACTED:openai-api-key:/);
   assert.ok(!codexProc.stdout.includes(synthKey));
   assert.ok(!codexProc.stdout.includes(shortSec));
 
@@ -227,7 +259,7 @@ test("hook-filter post-tool redacts leaked secrets for Claude, Codex, Gemini, an
   assert.ok(!geminiProc.stderr.includes(synthKey));
   assert.ok(!geminiProc.stdout.includes(shortSec));
 
-  // Cursor: observational only warning, exit 0, no raw secrets
+  // Cursor: observational only warning with additional_context, exit 0, no raw secrets
   const cursorProc = runHookFilterCli(
     { hook_event_name: "postToolUse", tool_name: "shell", tool_output: leakyOutput },
     ["--harness", "cursor", "--stage", "post"]
@@ -235,6 +267,7 @@ test("hook-filter post-tool redacts leaked secrets for Claude, Codex, Gemini, an
   assert.equal(cursorProc.status, 0);
   const cursorJson = JSON.parse(cursorProc.stdout);
   assert.equal(cursorJson.observed, true);
+  assert.equal(cursorJson.additional_context, cursorJson.warning);
   assert.match(cursorJson.warning, /observational only/i);
   assert.ok(!cursorProc.stdout.includes(synthKey));
   assert.ok(!cursorProc.stderr.includes(synthKey));

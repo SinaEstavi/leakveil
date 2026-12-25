@@ -119,6 +119,10 @@ const DIRECT_FILE_TOOLS = new Set([
   "search_file_content",
   "glob",
   "find_by_name",
+  "edit",
+  "multiedit",
+  "write",
+  "write_file",
   "open_file",
 ]);
 
@@ -977,6 +981,8 @@ export function evaluateHookPayload(
     const reason =
       `leakveil detected and redacted ${matches.length} secret(s) in tool output. ` +
       `Rotate exposed credentials immediately. Redacted output:\n${redacted}`;
+    // Codex PostToolUse schema enforces additionalProperties: false (`#[serde(deny_unknown_fields)]`).
+    // Any extra field marks the hook Failed and exposes raw tool output to the model.
     return {
       harness,
       stage: "post",
@@ -986,8 +992,6 @@ export function evaluateHookPayload(
       stdoutJson: {
         decision: "block",
         reason,
-        redactedOutput: redacted,
-        findings: maskedFindings,
       },
       findings: maskedFindings,
     };
@@ -1028,6 +1032,7 @@ export function evaluateHookPayload(
     exitCode: 0,
     reason: warning,
     stdoutJson: {
+      additional_context: warning,
       observed: true,
       warning,
       findings: maskedFindings,
