@@ -2,16 +2,26 @@
 
 All notable changes to `leakveil` are documented in this file.
 
-## [0.1.1] - 2026-12-25
+## [0.1.1] - 2026-12-25 (Pending Merge, Tag & npm Publish)
 
-### Fixed
-- **Security (P0):** Removed non-schema fields (`redactedOutput`, `findings`) from Codex CLI `PostToolUse` stdout JSON in `src/hook-filter.ts`. Previously Codex's strict `#[serde(deny_unknown_fields)]` / `additionalProperties: false` schema rejected the payload as invalid, marked the hook failed, and passed raw secret output to the model. Output now strictly matches `{"decision":"block","reason":"..."}`.
-- Added `Edit`, `MultiEdit`, `Write`, and `PowerShell` to Claude Code's `PreToolUse` matcher, `PowerShell` to `PostToolUse`, and registered `PostToolUseFailure` (masked rotation warning via `additionalContext` only; `src/guard.ts`, `src/hook-filter.ts`). Corresponding `DIRECT_FILE_TOOLS` / `SHELL_TOOLS` entries are defensive alongside the matcher fix.
-- Added `"onFailure": "block"` to Claude Code `PreToolUse` (`src/guard.ts`; requires Claude Code `>= v2.1.295`; applies to `PreToolUse` only because a failed `PostToolUse` hook leaves raw output visible).
-- Cursor `preToolUse` allow now emits `{"permission":"allow"}` for `failClosed: true`, `preToolUse` deny uses snake_case `user_message`/`agent_message`, and `postToolUse` emits strictly `{"additional_context":"..."}` (`src/hook-filter.ts`) while keeping the observational-only disclosure for standard tools.
-- Fixed `hook-filter` invalid-JSON stderr to emit a fixed string without echoing parser input snippets (`src/cli.ts`).
-- `leakveil audit` now moves the 50 MB check after file-type/harness filtering, marks text status `INCOMPLETE`, and exits with code `2` (instead of `0`) when no findings are reported and a candidate file exceeded the 50 MB limit (`src/audit.ts`, `src/cli.ts`).
-- Updated `GUARD_LAST_VERIFIED` to `2026-12-25` and clarified Codex `/hooks` trust requirement, Codex opt-in failure policy, `PostToolUse` result-replacement behavior, and audit exit codes in `README.md` and `SKILL.md`.
+### Security & Fixed (`7eba97d`, `b8e9e1b`)
+- **P0 — Strict Codex CLI `PostToolUse` schema compliance (`src/hook-filter.ts`):** Removed non-schema fields (`redactedOutput`, `findings`) from Codex CLI `PostToolUse` stdout JSON. Previously Codex's strict `#[serde(deny_unknown_fields)]` / `additionalProperties: false` schema rejected the payload as invalid, marked the hook failed, and passed raw secret output to the model. Output now strictly matches `{"decision":"block","reason":"..."}`.
+- **P1 — Claude Code `Edit`/`MultiEdit`/`Write`/`PowerShell` & `PostToolUseFailure` coverage (`src/guard.ts`, `src/hook-filter.ts`):** Added `Edit`, `MultiEdit`, `Write`, and `PowerShell` to Claude Code's `PreToolUse` matcher, added `PowerShell` to `PostToolUse`, and registered `PostToolUseFailure` (emitting a masked rotation warning via `additionalContext` only, since failed commands cannot replace raw error output). Matching `DIRECT_FILE_TOOLS` and `SHELL_TOOLS` entries provide defense in depth.
+- **P1 — Claude Code `PreToolUse` fail-closed policy (`src/guard.ts`):** Added `"onFailure": "block"` to Claude Code `PreToolUse` (requires Claude Code `>= v2.1.295`; scoped to `PreToolUse` only because a crashing `PostToolUse` hook leaves raw tool output visible).
+- **P1 — Cursor `preToolUse` `failClosed` & strict `postToolUse` contract (`src/hook-filter.ts`):** Cursor `preToolUse` allow now emits `{"permission":"allow"}` for `"failClosed": true`, `preToolUse` deny uses snake_case `user_message`/`agent_message`, and `postToolUse` emits strictly `{"additional_context":"..."}` while preserving the honest observational-only disclosure for standard tools.
+- **P1 — Fixed invalid-JSON stderr (`src/cli.ts`):** `leakveil hook-filter` now emits a constant error message on invalid stdin JSON without echoing parser input snippets.
+- **P1 — `leakveil audit` 50 MB incomplete-scan exit code (`src/audit.ts`, `src/cli.ts`):** Moved the 50 MB size check after file-type and harness filtering, labeled text output `INCOMPLETE`, and changed exit code from `0` to `2` when a candidate file exceeds 50 MB and no findings are reported.
+- Updated `GUARD_LAST_VERIFIED` to `2026-12-25` and synced `package-lock.json` to `0.1.1`.
+
+### Added & Release-Readiness Hardening
+- Polished `README.md` with top status badges, live offline `node dist/cli.js demo` capture, honest 4-harness capability matrix, architectural comparison vs `gitleaks`/`trufflehog`, and `sinaestavi.com/lab/leakveil/` companion links.
+- Added repository security, governance, and agent-discovery files: `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `CITATION.cff`, `agents.json`, `llms.txt`, `.github/ISSUE_TEMPLATE/{bug_report,config}.yml`, `.github/dependabot.yml`, and `.github/FUNDING.yml`.
+- Hardened `.github/workflows/release.yml` with SHA-pinned actions, `npm >= 11.5.1` OIDC Trusted Publishing guard, git-tag vs `package.json`/`package-lock.json` version verification, `< 120 KB` tarball & no-image-bloat guard, `npm publish --provenance --access public`, and automated `gh release create --generate-notes --verify-tag`.
+- Included `SECURITY.md`, `agents.json`, and `llms.txt` in `package.json` `"files"` while keeping `docs/*.webp` excluded.
+
+### Pre-Publish Verification Gate
+- **Live Cursor `P3-1` check (before tagging/publishing `v0.1.1`):** Verify in a live Cursor session that `preToolUse` returning `{"permission":"allow"}` under `"failClosed": true` permits benign commands (such as `ls`) without auto-approving arbitrary non-allowlisted commands.
+- Cross-family static & unit-test gate on `b8e9e1b`: `50/50` tests pass (`P0=0, P1=0, P2=0`).
 
 ## [0.1.0] - 2026-12-08
 

@@ -1,0 +1,20 @@
+# leakveil
+
+> Zero-dep, offline CLI (Node >=22.13.0) for value-free `.env` inspection, coding-agent guard hooks, read-only JSONL/SQLite audits, and atomic `.jsonl` scrubbing.
+
+## Trigger
+Use `leakveil keys` instead of reading `.env`, `.dev.vars`, `*.pem`, or `*.key`. Use `leakveil audit` to scan `~/.claude`, `~/.codex`, `~/.gemini`, and `~/.cursor` read-only.
+
+## Commands
+Source: `node dist/cli.js <cmd>` | Post-publish (v0.1.1): `npx leakveil <cmd>`
+- `keys [.env ...] [--example .env.example] [--format json]`
+- `audit [paths...] [--harness claude|codex|gemini|cursor|all] [--format text|json|sarif]`
+- `guard <claude|codex|gemini|cursor|all> [--dir .] [--write]`
+- `scrub <file.jsonl> [--apply]` (dry-run; refuses SQLite/WAL)
+- `demo` (offline sandbox)
+
+## Exit codes
+`0` clean | `1` leaks | `2` blocked, error, or incomplete (>50 MB skipped)
+
+## Docs
+[README](README.md) | [SKILL](SKILL.md) | [agents.json](agents.json) | [SECURITY](SECURITY.md) | [Lab](https://sinaestavi.com/lab/leakveil/)

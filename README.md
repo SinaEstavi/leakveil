@@ -1,41 +1,180 @@
 # leakveil
 
-Zero-dependency, 100% offline, zero-telemetry CLI to audit coding-agent transcript stores for leaked secrets, safely inspect `.env` files without exposing values, generate cross-harness guard hooks, and atomically scrub JSONL transcripts.
+[![CI](https://github.com/SinaEstavi/leakveil/actions/workflows/ci.yml/badge.svg)](https://github.com/SinaEstavi/leakveil/actions/workflows/ci.yml)
+[![npm (pending v0.1.1)](https://img.shields.io/badge/npm-pending_v0.1.1-lightgrey.svg)](#installation--quick-start)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Runtime Dependencies: 0](https://img.shields.io/badge/runtime_deps-0-brightgreen.svg)](package.json)
+[![Node.js >= 22.13](https://img.shields.io/badge/node-%3E%3D22.13-brightgreen.svg)](package.json)
 
-Supports **Claude Code**, **OpenAI Codex CLI**, **Gemini CLI**, and **Cursor**.
+**Your coding agent already ran `cat .env`. Now your API keys sit in `~/.claude`, `~/.codex`, `~/.gemini`, and `~/.cursor` JSONL and SQLite logs.**
+
+`leakveil` is a zero-dependency, 100% offline, zero-telemetry CLI (`Node >= 22.13.0`) that stops coding agents from touching raw credentials, audits local agent transcript stores read-only (including SQLite/WAL databases), and atomically scrubs `.jsonl` logs.
+
+Supports **Claude Code**, **OpenAI Codex CLI**, **Gemini CLI**, and **Cursor**. Interactive lab kit, slides, quiz, and deep-dive research live at **[sinaestavi.com/lab/leakveil/](https://sinaestavi.com/lab/leakveil/)**.
+
+> **Security release (`v0.1.1`):** Fixes a `v0.1.0` schema mismatch where Codex CLI `PostToolUse` output contained non-schema keys (`redactedOutput`, `findings`), causing Codex to reject the hook payload and pass raw tool output through. `v0.1.1` emits strict `{"decision":"block","reason":"..."}`, closes Claude `PowerShell`/`PostToolUseFailure`/`onFailure` gaps, updates Cursor `preToolUse` for `failClosed: true`, and exits `2` (`INCOMPLETE`) when `audit` skips files `> 50 MB`. See [CHANGELOG.md](./CHANGELOG.md) for full details and the pre-publish live Cursor `P3-1` verification gate.
+
+---
+
+## Live Offline Sandbox Demo
+
+Captured verbatim from `TMPDIR=/tmp node dist/cli.js demo` on synthetic temporary fixtures (never reads your real `~/.claude`, `~/.codex`, `~/.gemini`, or `~/.cursor` directories; cleans up automatically):
+
+```text
+======================================================================
+leakveil v0.1.1 -- Offline Sandbox Demo (zero API keys, zero telemetry)
+======================================================================
+
+[1/4] Safe .env Inspection (`leakveil keys`)
+leakveil keys -- Safe .env Inspector (values never displayed)
+Example template: /tmp/leakveil-demo-ikacpx/demo-project/.env.example
+
+File: /tmp/leakveil-demo-ikacpx/demo-project/.env (7 keys: 6 set, 1 empty)
+  VARIABLE            STATUS  SHAPE      SIZE     NOTE
+  ------------------  ------  ---------  -------  ----
+  APP_PORT            set     numeric    1-8B
+  DATABASE_URL        set     url        33-64B
+  DEBUG_MODE          set     boolean    1-8B
+  EMPTY_TOKEN         empty   empty      0B
+  JWT_SIGNING_SECRET  set     key-like   33-64B   matches .env.example placeholder
+  OPENAI_API_KEY      set     key-like   33-64B
+  SHORT_APP_SECRET    set     string     9-16B
+
+Comparison against example template:
+  Missing or empty (1): STRIPE_WEBHOOK_SECRET
+  Extra in env (3): DEBUG_MODE, EMPTY_TOKEN, SHORT_APP_SECRET
+
+[2/4] Read-Only 4-Harness Transcript Audit (`leakveil audit`)
+leakveil audit -- Read-Only Secret Transcript Inventory
+Scanned: 4 file(s) (1 SQLite DBs read-only)
+Findings: 6 total (4 unique fingerprints) | critical=3 high=2 medium=1
+
+Masked Findings (raw secret values are never printed):
+  [CRITICAL] openai-api-key | harness=claude | ****F1gH (sha256:841ca8fc)
+    location: /tmp/leakveil-demo-ikacpx/home/.claude/projects/demo-project/session-001.jsonl :: line:2 ($.content)
+  [MEDIUM] env-high-entropy | harness=claude | ****
+    location: /tmp/leakveil-demo-ikacpx/home/.claude/projects/demo-project/session-001.jsonl :: line:2 ($.content)
+  [CRITICAL] anthropic-api-key | harness=codex | ****W3xY (sha256:3bc0f74c)
+    location: /tmp/leakveil-demo-ikacpx/home/.codex/sessions/state.sqlite :: table:tool_events row:1 col:output ($.stdout)
+  [HIGH] database-uri | harness=codex | ****
+    location: /tmp/leakveil-demo-ikacpx/home/.codex/sessions/state.sqlite :: table:tool_events row:1 col:output ($.stdout)
+  [CRITICAL] github-token | harness=cursor | ****N4oP (sha256:d7a1dd72)
+    location: /tmp/leakveil-demo-ikacpx/home/.cursor/projects/demo/agent-transcripts/chat-001.jsonl :: line:1 ($.output)
+  [HIGH] google-api-key | harness=gemini | ****dF1g (sha256:79c26cad)
+    location: /tmp/leakveil-demo-ikacpx/home/.gemini/tmp/demo/chats/session-demo.json :: $.messages[1].text
+
+Provider Key-Rotation Checklist:
+  - Anthropic (anthropic-api-key): 1 unique fingerprint(s), 1 occurrence(s) -> https://console.anthropic.com/settings/keys
+  - Database (database-uri): 1 occurrence(s) -> https://owasp.org/www-community/vulnerabilities/Use_of_hard-coded_password
+  - Generic Secret (env-high-entropy): 1 occurrence(s) -> https://owasp.org/www-project-cheat-sheets/cheatsheets/Secrets_Management_Cheat_Sheet.html
+  - GitHub (github-token): 1 unique fingerprint(s), 1 occurrence(s) -> https://github.com/settings/tokens
+  - Google Cloud / Gemini (google-api-key): 1 unique fingerprint(s), 1 occurrence(s) -> https://aistudio.google.com/apikey
+  - OpenAI (openai-api-key): 1 unique fingerprint(s), 1 occurrence(s) -> https://platform.openai.com/api-keys
+
+[3/4] Cross-Harness Hook Protection (`leakveil hook-filter`)
+  PreToolUse (cat .env) -> action=block, exitCode=2
+    reason: Blocked by leakveil: accessing secret target (.env) directly would expose raw credentials in agent transcripts. Run `leakveil keys` instead to inspect variable names, presence, and shapes safely without printing secret values.
+  PostToolUse (Claude redaction) -> action=redact, findings=2
+    updatedToolOutput: {"stdout":"Loaded token: [REDACTED:openai-api-key:****F1gH:sha256:841ca8fc] and SHORT_APP_SECRET=[REDACTED:env-high-entropy:short]","stderr":"","exitCode":0,"interrupted":false}
+
+[4/4] Opt-In JSONL Scrubber (`leakveil scrub` dry-run & SQLite safety)
+leakveil scrub -- DRY-RUN (no files modified)
+Target: /tmp/leakveil-demo-ikacpx/home/.claude/projects/demo-project/session-001.jsonl
+Summary: 3 total line(s), 1 affected line(s), 2 redaction(s)
+
+Affected lines:
+  line:2 | rules=openai-api-key,env-high-entropy | masked=****F1gH,**** | fingerprints=sha256:841ca8fc,****
+
+Note: Dry-run only: no files were modified. Close the active coding-agent session before running with --apply to create a 0600 backup and scrub atomically.
+
+  SQLite protection check: Refusing to mutate SQLite/WAL file (/tmp/leakveil-demo-ikacpx/home/.codex/sessions/state.sqlite). Active SQLite and WAL databases stay strictly read-only in leakveil v0.1 to prevent database corruption. Use `leakveil audit` to inventory secrets and rotate exposed credentials with your provider.
+
+Demo completed offline in 20ms. Temporary sandbox cleaned up.
+```
+
+---
 
 ## Why leakveil
 
-Coding agents frequently run `cat .env`, `grep KEY .dev.vars`, or read local config files during debugging. Even when a prompt is private, tool outputs are persisted locally in JSONL files and SQLite databases (`~/.claude`, `~/.codex`, `~/.gemini`, `~/.cursor`).
+When an agent debugs an environment error by running `cat .env`, `grep KEY .dev.vars`, or reading a key file, the raw secret doesn't stay ephemeral — it gets persisted to local JSONL files and SQLite databases (`~/.claude`, `~/.codex`, `~/.gemini`, `~/.cursor`) and sent into model context.
 
-`leakveil` addresses all three parts of the problem offline:
+`leakveil` closes all three layers offline:
 
-1. **Prevent**: `leakveil keys` lets agents verify `.env` keys, presence, value shapes, and `.env.example` parity without ever seeing a single secret byte. `leakveil guard` + `leakveil hook-filter` block raw `.env`/`.dev.vars`/key reads across all four harnesses (`PreToolUse` `"onFailure": "block"` on Claude Code `>= v2.1.295`) and apply each harness's native post-tool protection (inline native-shape `updatedToolOutput` redaction on successful Claude Code `>= v2.1.121` tool calls plus `PostToolUseFailure` rotation warnings on failed commands, strict `{"decision":"block","reason":"..."}` replacement on Codex CLI once trusted via `/hooks`, `AfterTool` deny/exit-2 replacement on Gemini CLI, and observational `additional_context` leak warnings on Cursor).
-2. **Audit**: `leakveil audit` scans local transcripts (including Codex/Cursor SQLite stores via Node's built-in `node:sqlite` in strict read-only mode) and produces a masked inventory plus official provider key-rotation URLs.
-3. **Scrub (Opt-In)**: `leakveil scrub` safely redacts JSONL transcripts (dry-run by default, `0600` backup, JSON and line-count verification, `fsync` + atomic `rename`, explicit refusal on SQLite/WAL files).
+1. **Prevent (`keys` + `guard` + `hook-filter`):** `leakveil keys` lets agents check `.env` variable names, presence, value shapes, coarse size buckets, and `.env.example` parity without ever printing a single secret byte. `leakveil guard` + `leakveil hook-filter` block raw secret-file reads across all four harnesses and apply each harness's native post-tool protection.
+2. **Audit (`audit`):** Scans local transcripts across Claude Code, Codex CLI, Gemini CLI, and Cursor — opening Codex/Cursor SQLite stores via Node's built-in `node:sqlite` in strict `{ readOnly: true }` mode — and prints a masked inventory with official provider key-rotation URLs.
+3. **Scrub (`scrub`, opt-in):** Losslessly redacts `.jsonl` transcripts (dry-run by default, `0600` backup, 60-second active-session guard, pre-rename concurrent-change check, JSON & line-count parity verification, `fsync` + atomic `rename`, explicit refusal on SQLite/WAL files).
 
-## Requirements
+---
+
+## Installation & Quick Start
+
+### Requirements
 
 - Node.js `>= 22.13.0` (uses built-in `node:sqlite`, `node:crypto`, `node:util`)
-- Zero runtime npm dependencies
-- Zero network calls, zero telemetry
+- `0` runtime npm dependencies
+- `0` network calls, `0` telemetry
 
-## Quick Start
-
-Clone, build, and run the self-contained offline sandbox demo from source (creates temporary synthetic fixtures, never reads real `~/.claude`, `~/.codex`, `~/.gemini`, or `~/.cursor` directories, and cleans up automatically in under 2 seconds):
+### Run from source (available now)
 
 ```bash
-git clone https://github.com/SinaEstavi/leakveil.git && cd leakveil && npm ci && npm run build && node dist/cli.js demo
+git clone https://github.com/SinaEstavi/leakveil.git
+cd leakveil
+npm ci && npm run build
+node dist/cli.js demo
 ```
 
-To expose the `leakveil` binary on your `PATH` from your local checkout (recommended when configuring harness hooks):
+To place `leakveil` on your `PATH` from your local checkout (recommended when configuring harness hooks):
 
 ```bash
 npm link
-leakveil demo
+leakveil keys
+leakveil audit
 ```
 
-> **npm registry availability:** `npm install -g leakveil` and `npx leakveil` will become available upon the first npm registry release (`v0.1.1`). Until then, build and run from source as shown above.
+### Post-publish `npx` quickstart (pending `v0.1.1` npm release)
+
+`leakveil` is not yet published on the npm registry. Once `v0.1.1` is tagged and published via OIDC Trusted Publishing, you will be able to run without cloning:
+
+```bash
+# Post-publish (available once leakveil@0.1.1 is live on npm)
+npx leakveil demo
+npx leakveil keys
+npx leakveil audit
+npx leakveil guard all --write
+```
+
+---
+
+## 4-Harness Capability Matrix
+
+Generated configs are dated (`lastVerified: "2026-12-25"`) and merge non-destructively into existing project settings with `leakveil guard <harness|all> --write`.
+
+| Harness | Target Config | Pre-Tool Blocking | Post-Tool Capability & Honest Limits |
+| --- | --- | --- | --- |
+| **Claude Code** (`>= v2.1.121` / `>= v2.1.295` for `PreToolUse` `onFailure`) | `.claude/settings.json` | `permissions.deny` (`Read`/`Edit`/`MultiEdit`/`Write`) + `PreToolUse` (`Read`/`Edit`/`MultiEdit`/`Write`/`Bash`/`PowerShell`/`Grep`/`Glob`) exit-2 + `"onFailure": "block"` | **Inline rewrite on success + warning on failure:** `PostToolUse` (`Bash`/`PowerShell`/`Read`/`Grep`/`WebFetch`/`mcp__.*`) emits native-shape `hookSpecificOutput.updatedToolOutput` (`>= v2.1.121`; a crashing `PostToolUse` hook leaves raw output visible). Failed commands fire `PostToolUseFailure`, emitting a masked rotation warning via `additionalContext` only (cannot replace raw error output). |
+| **Codex CLI** | `.codex/hooks.json` | `PreToolUse` exit-2 (requires trusting hooks via `/hooks`; hook-failure blocking is opt-in in Codex) | **Block + result replacement (`v0.1.1` fix):** `PostToolUse` emits strict `{"decision":"block","reason":"..."}` with zero unknown fields so Codex replaces the tool result with the redacted reason. |
+| **Gemini CLI** | `.gemini/settings.json` | `BeforeTool` exit-2 | **Deny / exit-2 replacement:** `AfterTool` exits with code `2` and emits `{"decision":"deny","reason":"..."}` to replace tool output with the redacted reason. |
+| **Cursor** | `.cursor/hooks.json` | `preToolUse` with `"failClosed": true` (emits `{"permission":"allow"}` when allowed; see `P3-1` live verification note in [CHANGELOG.md](./CHANGELOG.md)) | **Observational warning only (standard tools):** `postToolUse` detects leaks and returns strictly `{"additional_context":"..."}` warning text for immediate key rotation, but cannot rewrite standard tool output before it enters model context (hard prevention relies on `preToolUse` with `"failClosed": true`; MCP `updated_mcp_tool_output` is not emitted in `v0.1.1`). |
+
+> **Honest boundary note:** Pre-tool blocking (`leakveil guard` + `leakveil hook-filter`) and value-free inspection (`leakveil keys`) are the primary defenses across all four harnesses. Claude Code `permissions.deny` `.env.*`/`.env*` globs may also match `.env.example` — use `leakveil keys` to inspect templates safely. See [SECURITY.md](./SECURITY.md) for the complete trust boundary.
+
+---
+
+## Architecture Comparison: `leakveil` vs `gitleaks` & `trufflehog`
+
+`leakveil` is **complementary** to repository secret scanners like `gitleaks` and `trufflehog`, not a replacement for Git history or cloud/SaaS auditing:
+
+| Capability | `leakveil` | `gitleaks` | `trufflehog` |
+| --- | --- | --- | --- |
+| **Primary scope** | Local coding-agent runtime (`.env` firewall, harness hooks) + `~/.claude`, `~/.codex`, `~/.gemini`, `~/.cursor` transcripts | Git repositories, commit history, directories, stdin | Git repositories, cloud/SaaS stores, filesystems, CI pipelines |
+| **Value-free agent `.env` inspector (`keys`)** | Built-in (names, shapes, size buckets, `.env.example` diff; zero values) | No | No |
+| **Coding-agent Pre/Post hook generator & filter** | Built-in for Claude Code, Codex CLI, Gemini CLI, Cursor | Git pre-commit hooks only | Git pre-commit hooks only |
+| **Read-only agent SQLite/WAL transcript scan** | Built-in via `node:sqlite` `{ readOnly: true }` (skips locked WAL safely) | No native agent SQLite table scanner | No native agent SQLite table scanner |
+| **Lossless atomic `.jsonl` transcript scrubber** | Built-in (dry-run default, `0600` backup, `fsync` + `rename`, refuses SQLite) | No (detection only) | No (detection only) |
+| **Network / live credential verification** | Strictly `100%` offline (`0` runtime deps, no HTTP/fetch in `src/`) | Offline by default | Optional live verification against providers (`--no-verification` for offline) |
+| **Git history & enterprise SaaS connectors** | Out of scope — pair with `gitleaks` or `trufflehog` | Extensive Git & CI support | Extensive Git, S3, Slack, Jira, SaaS & 800+ detectors |
+
+---
 
 ## Commands
 
@@ -55,7 +194,7 @@ Reported metadata per key:
 - `lengthBucket`: `0B`, `1-8B`, `9-16B`, `17-32B`, `33-64B`, `65-128B`, `129B+`
 - `matchesExample`: whether the value equals the placeholder in `.env.example`
 - `comparison`: `missingFromEnv` and `extraInEnv` relative to `.env.example`
-- Suspicious variable-name guard: if a malformed `.env` line parses a pasted secret or base64 token as a variable name (such as a bare base64 string ending in `==`), `leakveil keys` never prints it—replacing it with `<suspicious-name #N>` and emitting a warning.
+- Suspicious variable-name guard: if a malformed `.env` line parses a pasted secret or base64 token as a variable name (such as a bare base64 string ending in `==`), `leakveil keys` replaces it with `<suspicious-name #N>` and emits a warning.
 
 ### `leakveil audit [paths...]`
 
@@ -94,15 +233,6 @@ leakveil guard gemini --dir . --write
 leakveil guard cursor --dir . --write
 ```
 
-| Harness | Target File | Pre-Tool Blocking | Post-Tool Capability & Behavior |
-| --- | --- | --- | --- |
-| Claude Code (`>= v2.1.121` / `>= v2.1.295` for `PreToolUse` `onFailure`) | `.claude/settings.json` | `permissions.deny` (`Read`/`Edit`/`MultiEdit`/`Write`) + `PreToolUse` (`Read`/`Edit`/`MultiEdit`/`Write`/`Bash`/`PowerShell`/`Grep`/`Glob`) exit-2 + `"onFailure": "block"` | **Inline rewrite on success + warning on failure:** `PostToolUse` (`Bash`/`PowerShell`/`Read`/`Grep`/`WebFetch`/`mcp__.*`) emits `hookSpecificOutput.updatedToolOutput` preserving native `tool_response` shape on successful calls (`>= v2.1.121`; a crashing `PostToolUse` hook leaves raw output visible). Failing commands fire `PostToolUseFailure`, which emits a masked rotation warning via `additionalContext` only (cannot replace raw error output) |
-| Codex CLI | `.codex/hooks.json` | `PreToolUse` exit-2 (requires trusting hooks via `/hooks`; hook-failure blocking is opt-in) | **Block + result replacement:** `PostToolUse` emits strict `{"decision":"block","reason":"..."}` (no unknown fields) so Codex replaces the tool result with the redacted feedback (hook-failure blocking is opt-in in Codex) |
-| Gemini CLI | `.gemini/settings.json` | `BeforeTool` exit-2 | **Deny / exit-2 replacement:** `AfterTool` exits with code `2` and emits `{"decision":"deny","reason":"..."}` to replace tool output with the redacted reason |
-| Cursor | `.cursor/hooks.json` | `preToolUse` with `"failClosed": true` (emits `{"permission":"allow"}` when allowed) | **Observational warning only (standard tools):** `postToolUse` detects leaks and returns strictly `{"additional_context":"..."}` warning text for immediate key rotation, but cannot rewrite standard tool output before it enters model context (hard prevention relies on `preToolUse` with `"failClosed": true`; MCP `updated_mcp_tool_output` is not emitted in v0.1.1) |
-
-> **Post-tool capability note:** Universal native-shape `hookSpecificOutput.updatedToolOutput` rewriting on successful Claude Code tool calls requires **Claude Code `>= v2.1.121`**. Fail-closed `"onFailure": "block"` (**Claude Code `>= v2.1.295`**) applies only to `PreToolUse` — a crashed or timed-out `PostToolUse` hook shows stderr while leaving raw output visible because the tool already ran. Failed Claude Code commands fire `PostToolUseFailure`, where `leakveil` emits a masked rotation warning in `additionalContext` and cannot replace raw error output. Codex CLI replaces the tool result with the `reason` string from strict `{"decision":"block","reason":"..."}` (new or changed hooks must be trusted with `/hooks`; hook-failure blocking is opt-in in Codex). Gemini CLI supports `AfterTool` deny/exit-2 replacement. Cursor `postToolUse` emits strictly `additional_context` and remains observational only for standard tools. Note: Claude Code `permissions.deny` `.env.*`/`.env*` globs may also match `.env.example` — use `leakveil keys` to inspect templates safely. Pre-tool blocking and `leakveil keys` remain the primary defense across all versions and harnesses.
-
 ### `leakveil hook-filter`
 
 Executable stdin hook handler invoked by generated guard configs:
@@ -113,8 +243,8 @@ echo '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command"
 ```
 
 - Blocks direct file reads and shell commands (`cat`, `grep`, `rg`, `sed`, `awk`, `Get-Content`, `printenv`, `bash -c`, etc., including Windows backslash paths like `deploy\.env`) targeting `.env*`, `.dev.vars`, `*.pem`, `*.key`, and similar secret files, while allowing safe templates such as `.env.example`.
-- Instructs the agent with exit code `2` to run `leakveil keys` instead.
-- Scans and redacts detected secret values in post-tool outputs using each harness's native protocol (preserving native `tool_response` object/array/string shape for Claude Code `hookSpecificOutput.updatedToolOutput`, strict `{"decision":"block","reason":"..."}` with no extra fields for Codex CLI, `decision: "deny"` + exit-2 replacement for Gemini CLI, and observational `additional_context` warnings for Cursor).
+- Exits with code `2` and instructs the agent to run `leakveil keys` instead.
+- Scans and redacts detected secret values in post-tool outputs using each harness's native protocol.
 
 ### `leakveil scrub <file.jsonl> [--apply] [--force] [--backup-dir <dir>]`
 
@@ -127,17 +257,19 @@ leakveil scrub session.jsonl
 # Apply atomically with a 0600 backup (after closing the active agent session)
 leakveil scrub session.jsonl --apply --backup-dir ./scrub-backups
 
-# Override the 60-second active-session mtime guard only if you are sure no session is writing
+# Override the 60-second active-session mtime guard only when no session is writing
 leakveil scrub session.jsonl --apply --force
 ```
 
 Safety invariants:
 - Dry-run by default; disk is never touched without `--apply`.
 - Active-session data-loss guard: refuses `--apply` on any `.jsonl` file modified within the last 60 seconds unless `--force` is passed, and re-`stat`s (`size`, `mtimeMs`, `ino`) immediately before atomic `rename` to abort cleanly if the file changed concurrently.
-- Explicitly refuses to mutate SQLite or WAL files (checked by both extension and magic header bytes).
+- Explicitly refuses to mutate SQLite or WAL files (checked by extension and magic header bytes) and symbolic links.
 - Lossless in-place JSON string patching: unchanged lines stay byte-identical, and redacted lines preserve non-string tokens (including integers `> Number.MAX_SAFE_INTEGER`) and `"__proto__"` keys verbatim.
 - Verifies every line parses as valid JSON before and after redaction, enforces strict line-count parity, and re-scans redacted lines before committing.
-- Writes a `0600`-permissioned backup with a `.jsonl.leakveil-backup` suffix (not ending in `.jsonl`, so harnesses and `leakveil audit` ignore it) and commits changes via same-directory temp file `fsync` + atomic `rename`. Delete the backup securely after verification and key rotation.
+- Writes a `0600`-permissioned backup with a `.jsonl.leakveil-backup` suffix (ignored by harnesses and `leakveil audit`) and commits changes via same-directory temp file `fsync` + atomic `rename`. Delete the backup securely after verification and key rotation.
+
+---
 
 ## Secret Masking Contract
 
@@ -162,6 +294,8 @@ Safety invariants:
 - Database connection URIs with embedded passwords (`postgres://`, `mysql://`, `mongodb://`, `redis://`, `amqp://`, etc.)
 - Generic high-entropy secret assignments cross-checked against `.env.example`
 
+---
+
 ## Architecture Blueprint & Companion Research
 
 ![The Inference Credential Leak Surface — Defense-in-Depth Blueprint](./docs/architecture-blueprint.webp)
@@ -170,20 +304,22 @@ Safety invariants:
 - **Canonical Systems Monograph:** [*The Inference Credential Leak Surface*](https://sinaestavi.com/lab/research/inference-credential-leak-surface/)
 - **31-Minute Architectural Deep Dive Podcast:** [sinaestavi.com/podcast/inference-credential-leak-surface-deep-dive/](https://sinaestavi.com/podcast/inference-credential-leak-surface-deep-dive/)
 - **Offline Study Guide & Vector Diagram:** [`docs/architecture-study-guide.md`](./docs/architecture-study-guide.md) · [`docs/architecture-blueprint.svg`](./docs/architecture-blueprint.svg)
-- **Machine-Readable Agent Skill:** [`SKILL.md`](./SKILL.md) (hosted copy: [sinaestavi.com/lab/skills/leakveil.md](https://sinaestavi.com/lab/skills/leakveil.md))
+- **Agent Discovery & Skill Metadata:** [`SKILL.md`](./SKILL.md) (hosted: [sinaestavi.com/lab/skills/leakveil.md](https://sinaestavi.com/lab/skills/leakveil.md)) · [`agents.json`](./agents.json) · [`llms.txt`](./llms.txt)
 
-## Agent Skill
-
-This repository ships [SKILL.md](./SKILL.md) at the root so Claude Code, Codex CLI, Gemini CLI, and Cursor can learn to invoke `leakveil keys` instead of reading `.env` files directly.
-
-## Development
+## Development, Security & Governance
 
 ```bash
-npm install
+npm ci
 npm run typecheck
 npm test
 npm run demo
 ```
+
+- **Security Policy & Vulnerability Disclosure:** [SECURITY.md](./SECURITY.md)
+- **Contributing Guide:** [CONTRIBUTING.md](./CONTRIBUTING.md)
+- **Code of Conduct:** [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md)
+- **Citation Metadata:** [CITATION.cff](./CITATION.cff)
+- **Changelog:** [CHANGELOG.md](./CHANGELOG.md)
 
 ## License
 
