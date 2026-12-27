@@ -1,9 +1,9 @@
 {
   "name": "leakveil",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Offline, zero-dependency CLI to audit coding-agent transcripts for leaked secrets, inspect .env files safely without exposing values, generate cross-harness guard hooks, and scrub JSONL logs.",
   "license": "MIT",
-  "author": "Sina Estavi",
+  "author": "Sina Estavi <hello@sinaestavi.com> (https://sinaestavi.com)",
   "type": "module",
   "bin": {
     "leakveil": "./dist/cli.js"
@@ -20,8 +20,11 @@
     "dist",
     "SKILL.md",
     "README.md",
+    "SECURITY.md",
     "LICENSE",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "agents.json",
+    "llms.txt"
   ],
   "engines": {
     "node": ">=22.13.0"
@@ -29,6 +32,8 @@
   "keywords": [
     "security",
     "secrets",
+    "secret-scanning",
+    "coding-agents",
     "cli",
     "claude-code",
     "codex",
@@ -37,12 +42,14 @@
     "dotenv",
     "redaction",
     "transcript-audit",
+    "sqlite",
     "sarif",
-    "hooks"
+    "hooks",
+    "offline"
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/SinaEstavi/leakveil.git"
+    "url": "git+https://github.com/SinaEstavi/leakveil.git"
   },
   "bugs": {
     "url": "https://github.com/SinaEstavi/leakveil/issues"

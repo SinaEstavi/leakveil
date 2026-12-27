@@ -298,3 +298,44 @@ test("audit reports multiple distinct short secrets on the same line without emi
     assert.equal(sarif.runs[0].results[0].partialFingerprints, undefined);
   });
 });
+
+test("audit CLI exits 2 (INCOMPLETE) when files over 50 MB are skipped with no findings, and 1 if findings exist", () => {
+  withTempDir((dir) => {
+    const bigFile = path.join(dir, "huge.jsonl");
+    const fd = fs.openSync(bigFile, "w");
+    try {
+      fs.ftruncateSync(fd, 51 * 1024 * 1024);
+    } finally {
+      fs.closeSync(fd);
+    }
+
+    const textRes = spawnSync(
+      process.execPath,
+      [CLI_PATH, "audit", "--path", bigFile, "--format", "text"],
+      { encoding: "utf8" }
+    );
+    assert.equal(textRes.status, 2);
+    assert.match(textRes.stdout, /Status: INCOMPLETE/);
+    assert.match(textRes.stdout, /exceeding 50 MB limit/);
+
+    const dirRes = spawnSync(
+      process.execPath,
+      [CLI_PATH, "audit", "--path", dir, "--format", "json"],
+      { encoding: "utf8" }
+    );
+    assert.equal(dirRes.status, 2);
+    assert.ok(JSON.parse(dirRes.stdout).warnings.some((w) => /50 MB limit/.test(w)));
+
+    const leakyFile = path.join(dir, "small-leak.jsonl");
+    const fakeAws = ["AKIA", "BIGSKIP9K2MP7QRS"].join("");
+    fs.writeFileSync(leakyFile, JSON.stringify({ msg: `key=${fakeAws}` }) + "\n", "utf8");
+    const mixedRes = spawnSync(
+      process.execPath,
+      [CLI_PATH, "audit", "--path", dir, "--format", "text"],
+      { encoding: "utf8" }
+    );
+    assert.equal(mixedRes.status, 1);
+    assert.match(mixedRes.stdout, /exceeding 50 MB limit/);
+    assert.ok(!mixedRes.stdout.includes(fakeAws));
+  });
+});

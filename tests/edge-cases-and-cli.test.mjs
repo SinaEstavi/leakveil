@@ -103,12 +103,14 @@ test("hook-filter handles empty stdin, malformed JSON, and auto harness/stage de
   });
   assert.equal(emptyRes.status, 0);
 
-  // Malformed JSON on pre -> fail closed exit 2
+  // Malformed JSON on pre -> fail closed exit 2, fixed stderr without echoing raw input
   const badPre = spawnSync(process.execPath, [CLI_PATH, "hook-filter", "--stage", "pre"], {
-    input: "{not-json",
+    input: "{SECRET_SNIPPET_NOT_ECHOED",
     encoding: "utf8",
   });
   assert.equal(badPre.status, 2);
+  assert.equal(badPre.stderr, "leakveil hook-filter: invalid JSON payload on stdin\n");
+  assert.ok(!badPre.stderr.includes("SECRET_SNIPPET_NOT_ECHOED"));
 
   // Malformed JSON on post -> non-blocking exit 0
   const badPost = spawnSync(process.execPath, [CLI_PATH, "hook-filter", "--stage", "post"], {
@@ -135,6 +137,8 @@ test("hook-filter handles empty stdin, malformed JSON, and auto harness/stage de
   });
   assert.equal(autoCursor.harness, "cursor");
   assert.equal(autoCursor.stdoutJson?.permission, "deny");
+  assert.equal(typeof autoCursor.stdoutJson?.user_message, "string");
+  assert.equal(typeof autoCursor.stdoutJson?.agent_message, "string");
   assert.equal(autoCursor.exitCode, 2);
 });
 
@@ -185,14 +189,14 @@ test("guard --write creates codex, gemini, and cursor config files cleanly", () 
     assert.ok(Array.isArray(geminiCfg.hooks.AfterTool));
 
     const codexCfg = JSON.parse(fs.readFileSync(path.join(dir, ".codex", "hooks.json"), "utf8"));
-    assert.equal(codexCfg.lastVerified, "2026-12-08");
+    assert.equal(codexCfg.lastVerified, "2026-12-25");
   });
 });
 
 test("CLI --version, --help, subcommand help, and invalid argument exit codes work properly", () => {
   const ver = spawnSync(process.execPath, [CLI_PATH, "--version"], { encoding: "utf8" });
   assert.equal(ver.status, 0);
-  assert.equal(ver.stdout.trim(), "0.1.0");
+  assert.equal(ver.stdout.trim(), "0.1.1");
 
   const help = spawnSync(process.execPath, [CLI_PATH, "--help"], { encoding: "utf8" });
   assert.equal(help.status, 0);

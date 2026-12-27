@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { GuardPlanItem, GuardResult, SupportedHarness } from "./types.js";
 
-export const GUARD_LAST_VERIFIED = "2026-12-08";
+export const GUARD_LAST_VERIFIED = "2026-12-25";
 
 const ALL_HARNESSES: readonly SupportedHarness[] = [
   "claude",
@@ -49,18 +49,30 @@ function buildClaudeConfig(): GuardPlanItem {
       hooks: {
         PreToolUse: [
           {
-            matcher: "Read|Bash|Grep|Glob",
+            matcher: "Read|Edit|MultiEdit|Write|Bash|PowerShell|Grep|Glob",
             hooks: [
               {
                 type: "command",
                 command: "leakveil hook-filter --harness claude --stage pre",
+                onFailure: "block",
               },
             ],
           },
         ],
         PostToolUse: [
           {
-            matcher: "Bash|Read|Grep|WebFetch|mcp__.*",
+            matcher: "Bash|PowerShell|Read|Grep|WebFetch|mcp__.*",
+            hooks: [
+              {
+                type: "command",
+                command: "leakveil hook-filter --harness claude --stage post",
+              },
+            ],
+          },
+        ],
+        PostToolUseFailure: [
+          {
+            matcher: "Bash|PowerShell|Read|Grep|WebFetch|mcp__.*",
             hooks: [
               {
                 type: "command",
@@ -72,9 +84,10 @@ function buildClaudeConfig(): GuardPlanItem {
       },
     },
     notes: [
-      "Denies direct Read, Edit, MultiEdit, and Write access to .env* and .dev.vars, plus Read access to *.pem and *.key.",
-      "PreToolUse exits with code 2 on secret file reads/shell dumps and directs the agent to run `leakveil keys`.",
-      "PostToolUse returns `hookSpecificOutput.updatedToolOutput` preserving the native `tool_response` shape (object, array, or string) with detected secrets redacted (supported universally for all tools in Claude Code >= v2.1.121).",
+      "Denies direct Read, Edit, MultiEdit, and Write access to .env* and .dev.vars, plus Read access to *.pem and *.key (note: .env.* / .env* globs may also match .env.example; use `leakveil keys` safely).",
+      "PreToolUse matches Read, Edit, MultiEdit, Write, Bash, PowerShell, Grep, and Glob, exits with code 2 on secret file access/shell dumps, and sets `\"onFailure\": \"block\"` so PreToolUse crashes fail closed (requires Claude Code >= v2.1.295).",
+      "PostToolUse returns `hookSpecificOutput.updatedToolOutput` preserving the native `tool_response` shape (object, array, or string) on successful tool calls (supported universally in Claude Code >= v2.1.121). A failing PostToolUse hook shows stderr and leaves raw output visible because the tool already ran.",
+      "PostToolUseFailure scans failing command/tool `error` text and emits a masked rotation warning in `additionalContext` (cannot replace raw error output already produced by the failed tool).",
     ],
   };
 }
@@ -112,8 +125,10 @@ function buildCodexConfig(): GuardPlanItem {
       },
     },
     notes: [
+      "Trust new or changed hooks in Codex CLI with `/hooks` before they execute.",
       "PreToolUse exits with code 2 to block raw .env/.dev.vars reads and shell secret dumps.",
-      "PostToolUse emits `decision: \"block\"` with redacted feedback when secrets appear in tool output.",
+      "PostToolUse emits strict `{\"decision\":\"block\",\"reason\":\"...\"}` (no unknown fields) so Codex accepts the response and replaces the tool result with the redacted feedback.",
+      "Note: blocking on hook execution failure in Codex is opt-in; a missing or crashing hook fails open unless configured otherwise in Codex.",
     ],
   };
 }
@@ -185,7 +200,7 @@ function buildCursorConfig(): GuardPlanItem {
     },
     notes: [
       "preToolUse runs with `failClosed: true` for hard blocking of raw .env/.dev.vars reads.",
-      "IMPORTANT: Cursor `postToolUse` is observational only; it alerts on leaked secrets for immediate rotation but cannot rewrite tool output already returned to the agent.",
+      "IMPORTANT: Cursor `postToolUse` emits strictly `additional_context` and remains observational only for standard tools; it alerts on leaked secrets for immediate rotation and cannot rewrite standard tool output already returned to the agent (MCP `updated_mcp_tool_output` is not emitted in v0.1.1).",
     ],
   };
 }

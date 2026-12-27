@@ -20,7 +20,8 @@ import type {
   SupportedHarness,
 } from "./types.js";
 
-const PACKAGE_VERSION = "0.1.0";
+const PACKAGE_VERSION = "0.1.1";
+const OVERSIZED_SKIP_PREFIX = "Skipped file exceeding 50 MB limit";
 const MAX_SCAN_FILE_BYTES = 50 * 1024 * 1024; // 50 MB safety cap
 const MAX_BLOB_BYTES = 4 * 1024 * 1024; // 4 MB safety cap per SQLite BLOB
 const MAX_JSON_DEPTH = 64;
@@ -177,12 +178,6 @@ function collectFilesFromDir(
         continue;
       }
       if (fileStat.size === 0) continue;
-      if (fileStat.size > MAX_SCAN_FILE_BYTES) {
-        warnings.push(
-          `Skipped file exceeding 50 MB limit (${Math.round(fileStat.size / (1024 * 1024))} MB): ${fullPath}`
-        );
-        continue;
-      }
 
       const kind = classifyFileKind(fullPath, allowedKinds === "custom");
       if (!kind) continue;
@@ -196,6 +191,13 @@ function collectFilesFromDir(
         continue;
       }
       if (allowedKinds === "harness" && harness === "gemini" && kind !== "json" && kind !== "jsonl") {
+        continue;
+      }
+
+      if (fileStat.size > MAX_SCAN_FILE_BYTES) {
+        warnings.push(
+          `${OVERSIZED_SKIP_PREFIX} (${Math.round(fileStat.size / (1024 * 1024))} MB): ${fullPath}`
+        );
         continue;
       }
 
@@ -223,7 +225,9 @@ function discoverTargets(options: AuditOptions, warnings: string[]): ScanTarget[
       }
       if (stat.isFile()) {
         if (stat.size > MAX_SCAN_FILE_BYTES) {
-          warnings.push(`Skipped file exceeding 50 MB limit: ${resolved}`);
+          warnings.push(
+            `${OVERSIZED_SKIP_PREFIX} (${Math.round(stat.size / (1024 * 1024))} MB): ${resolved}`
+          );
           continue;
         }
         const kind = classifyFileKind(resolved, true);
@@ -754,6 +758,10 @@ export function runAudit(options: AuditOptions = {}): AuditReport {
   };
 }
 
+export function hasSkippedLargeFiles(report: AuditReport): boolean {
+  return report.warnings.some((w) => w.startsWith(OVERSIZED_SKIP_PREFIX));
+}
+
 export function formatAuditText(report: AuditReport): string {
   const lines: string[] = [];
   lines.push("leakveil audit -- Read-Only Secret Transcript Inventory");
@@ -765,7 +773,11 @@ export function formatAuditText(report: AuditReport): string {
   );
 
   if (report.findings.length === 0) {
-    lines.push("Status: CLEAN (no leaked secrets detected)");
+    lines.push(
+      hasSkippedLargeFiles(report)
+        ? "Status: INCOMPLETE (no leaked secrets detected in scanned files, but one or more files exceeded the 50 MB limit and were skipped)"
+        : "Status: CLEAN (no leaked secrets detected)"
+    );
   } else {
     lines.push("");
     lines.push("Masked Findings (raw secret values are never printed):");

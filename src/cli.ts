@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
-import { formatAuditSarif, formatAuditText, runAudit } from "./audit.js";
+import { formatAuditSarif, formatAuditText, hasSkippedLargeFiles, runAudit } from "./audit.js";
 import { runDemo } from "./demo.js";
 import { formatKeysText, inspectEnvFiles } from "./env-parser.js";
 import { formatGuardText, runGuard } from "./guard.js";
@@ -8,7 +8,7 @@ import { evaluateHookPayload } from "./hook-filter.js";
 import { formatScrubText, scrubJsonlFile } from "./scrub.js";
 import type { AuditFormat, KeysFormat, SupportedHarness } from "./types.js";
 
-const VERSION = "0.1.0";
+const VERSION = "0.1.1";
 const MAX_STDIN_BYTES = 10 * 1024 * 1024;
 
 const HELP_TEXT = `leakveil v${VERSION} -- Offline secret audit, safe .env inspector, and hook guard for coding agents
@@ -44,7 +44,7 @@ Options:
 Exit codes:
   0  Clean (no secrets detected)
   1  Leaked secrets detected
-  2  Invalid usage or fatal error
+  2  Invalid usage, fatal error, or incomplete scan (e.g., file > 50 MB skipped with no findings)
 `,
   keys: `Usage: leakveil keys [env-files...] [options]
 
@@ -174,7 +174,9 @@ function handleAudit(argv: string[]): number {
     process.stdout.write(formatAuditText(report) + "\n");
   }
 
-  return report.summary.totalFindings > 0 ? 1 : 0;
+  if (report.summary.totalFindings > 0) return 1;
+  if (hasSkippedLargeFiles(report)) return 2;
+  return 0;
 }
 
 function handleKeys(argv: string[]): number {
@@ -289,12 +291,8 @@ async function handleHookFilter(argv: string[]): Promise<number> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawStdin);
-  } catch (err) {
-    process.stderr.write(
-      `leakveil hook-filter: invalid JSON payload on stdin (${
-        err instanceof Error ? err.message : String(err)
-      })\n`
-    );
+  } catch {
+    process.stderr.write("leakveil hook-filter: invalid JSON payload on stdin\n");
     return stage === "pre" ? 2 : 0;
   }
 

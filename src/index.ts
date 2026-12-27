@@ -1,6 +1,7 @@
 export {
   formatAuditSarif,
   formatAuditText,
+  hasSkippedLargeFiles,
   isSqliteFileHeader,
   runAudit,
   type AuditOptions,

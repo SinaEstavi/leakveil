@@ -1,0 +1,92 @@
+{
+  "name": "leakveil",
+  "version": "0.1.1",
+  "description": "Zero-dependency, 100% offline CLI to inspect .env files without exposing values, generate cross-harness guard hooks, audit coding-agent JSONL/SQLite transcripts read-only, and atomically scrub JSONL logs.",
+  "license": "MIT",
+  "repository": "https://github.com/SinaEstavi/leakveil",
+  "homepage": "https://sinaestavi.com/lab/leakveil/",
+  "skill": "SKILL.md",
+  "llms": "llms.txt",
+  "securityPolicy": "SECURITY.md",
+  "bin": "dist/cli.js",
+  "runtime": "node >=22.13.0",
+  "offline": true,
+  "runtimeDependencies": 0,
+  "invocation": {
+    "fromSource": "node dist/cli.js <command>",
+    "afterNpmPublish": "npx leakveil <command>",
+    "npmPublishStatus": "pending v0.1.1 release"
+  },
+  "capabilities": [
+    {
+      "command": "keys",
+      "purpose": "Inspect .env and .dev.vars variable names, presence, value shapes, coarse byte-length buckets, and .env.example diffs without printing any secret value, prefix, suffix, or hash.",
+      "formats": ["text", "json"],
+      "readOnly": true,
+      "flags": ["--example <file>", "--format <text|json>"]
+    },
+    {
+      "command": "audit",
+      "purpose": "Read-only secret inventory across Claude Code, Codex CLI (JSONL + read-only SQLite), Gemini CLI, and Cursor transcript stores or explicit paths.",
+      "formats": ["text", "json", "sarif"],
+      "readOnly": true,
+      "flags": ["--path <path>", "--harness <claude|codex|gemini|cursor|all>", "--home <dir>", "--example <file>", "--no-example-filter", "--format <text|json|sarif>"]
+    },
+    {
+      "command": "guard",
+      "purpose": "Generate or non-destructively merge dated cross-harness pre/post tool hook and deny configurations.",
+      "formats": ["text", "json"],
+      "readOnlyByDefault": true,
+      "flags": ["--dir <project>", "--write", "--format <text|json>"]
+    },
+    {
+      "command": "hook-filter",
+      "purpose": "Executable stdin hook handler that blocks direct .env/key reads (exit 2) and applies harness-native post-tool redaction or warnings.",
+      "stdin": "json",
+      "flags": ["--harness <claude|codex|gemini|cursor|auto>", "--stage <pre|post|auto>", "--example <file>"]
+    },
+    {
+      "command": "scrub",
+      "purpose": "Opt-in lossless JSONL transcript redactor (dry-run by default; 0600 backup + atomic fsync/rename on --apply; explicitly refuses SQLite/WAL files).",
+      "formats": ["text", "json"],
+      "dryRunByDefault": true,
+      "flags": ["--apply", "--force", "--backup-dir <dir>", "--example <file>", "--format <text|json>"]
+    },
+    {
+      "command": "demo",
+      "purpose": "Run isolated offline sandbox demo with synthetic fixtures (never reads user home directories).",
+      "readOnly": true
+    }
+  ],
+  "harnesses": {
+    "claude": {
+      "config": ".claude/settings.json",
+      "preTool": "permissions.deny + PreToolUse exit-2 + onFailure:block (>=v2.1.295)",
+      "postTool": "PostToolUse native-shape updatedToolOutput (>=v2.1.121) + PostToolUseFailure additionalContext warning"
+    },
+    "codex": {
+      "config": ".codex/hooks.json",
+      "preTool": "PreToolUse exit-2 (requires /hooks trust; hook-failure blocking opt-in)",
+      "postTool": "PostToolUse strict {decision:'block',reason:'...'} result replacement"
+    },
+    "gemini": {
+      "config": ".gemini/settings.json",
+      "preTool": "BeforeTool exit-2",
+      "postTool": "AfterTool exit-2 + {decision:'deny',reason:'...'} replacement"
+    },
+    "cursor": {
+      "config": ".cursor/hooks.json",
+      "preTool": "preToolUse with failClosed:true (emits {permission:'allow'} when allowed)",
+      "postTool": "postToolUse observational-only {additional_context:'...'} warning for standard tools"
+    }
+  },
+  "exitCodes": {
+    "0": "Clean / allowed / success",
+    "1": "Secrets detected (audit)",
+    "2": "Blocked (hook-filter pre-tool), invalid CLI usage, fatal error, or incomplete audit (>50 MB file skipped with no findings)"
+  },
+  "safetyRules": [
+    "Always run `leakveil keys` instead of cat/grep/Read on .env, .dev.vars, *.pem, or *.key files.",
+    "Never pass real secrets in issues or logs; scrubbing local JSONL files does not replace rotating exposed credentials."
+  ]
+}

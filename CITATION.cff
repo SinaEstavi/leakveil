@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use leakveil in your research, security audit, or engineering write-up, please cite this software and note the version tested."
+title: leakveil
+type: software
+abstract: "Zero-dependency, 100% offline CLI to inspect .env files without exposing secret values, generate cross-harness secret-leak guard hooks, audit local coding-agent JSONL/SQLite transcript stores read-only, and atomically scrub JSONL transcripts."
+authors:
+  - family-names: Estavi
+    given-names: Sina
+version: 0.1.1
+date-released: "2026-12-25"
+license: MIT
+repository-code: "https://github.com/SinaEstavi/leakveil"
+url: "https://sinaestavi.com/lab/leakveil/"
+keywords:
+  - security
+  - secret-scanning
+  - coding-agents
+  - dotenv
+  - transcript-audit
+  - sarif
+  - claude-code
+  - codex
+  - gemini-cli
+  - cursor

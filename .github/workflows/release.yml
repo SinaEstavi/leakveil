@@ -6,29 +6,80 @@ on:
       - "v*"
 
 permissions:
-  contents: read
+  contents: write
   id-token: write
 
 jobs:
   publish:
+    name: Build, verify & publish to npm (OIDC)
     runs-on: ubuntu-latest
+    environment:
+      name: npm
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 24
+          node-version: "24"
+          cache: npm
 
-      - name: Install dev dependencies
-        run: npm ci
+      - name: Ensure npm >= 11.5.1 for OIDC Trusted Publishing
+        run: |
+          npm install -g npm@latest
+          node -e '
+            const { execFileSync } = require("node:child_process");
+            const ver = execFileSync("npm", ["--version"], { encoding: "utf8" }).trim();
+            const [maj, min, pat] = ver.split(".").map(Number);
+            const ok = maj > 11 || (maj === 11 && (min > 5 || (min === 5 && pat >= 1)));
+            console.log(`npm version: ${ver}`);
+            if (!ok) throw new Error(`npm >= 11.5.1 required for OIDC Trusted Publishing, got ${ver}`);
+          '
 
-      - name: Typecheck and test
-        run: npm run typecheck && npm test
+      - name: Verify git tag matches package.json and package-lock.json
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          PKG_VER="$(node -p "JSON.parse(require('node:fs').readFileSync('package.json','utf8')).version")"
+          LOCK_VER="$(node -p "JSON.parse(require('node:fs').readFileSync('package-lock.json','utf8')).version")"
+          if [ "$TAG_NAME" != "v$PKG_VER" ]; then
+            echo "Mismatch: tag=$TAG_NAME vs package.json=v$PKG_VER" >&2
+            exit 1
+          fi
+          if [ "$PKG_VER" != "$LOCK_VER" ]; then
+            echo "Mismatch: package.json=$PKG_VER vs package-lock.json=$LOCK_VER" >&2
+            exit 1
+          fi
 
-      - name: Verify package contents
-        run: npm pack --dry-run
+      - name: Install dev dependencies, typecheck, test & demo
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run typecheck
+          npm test
+          node dist/cli.js demo
 
-      - name: Publish to npm with OIDC provenance
+      - name: Guard tarball size (< 120 KB), verify entries & block binary images
+        run: |
+          node -e '
+            const { execFileSync } = require("node:child_process");
+            const [pack] = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--ignore-scripts", "--json"], { encoding: "utf8" }));
+            console.log(`Tarball: ${pack.filename}, ${pack.entryCount} files, ${pack.size} B packed (${pack.unpackedSize} B unpacked)`);
+            if (pack.size > 120 * 1024) throw new Error(`Tarball bloat detected: ${pack.size} B > 120 KB`);
+            const badImg = pack.files.find(f => /\.(webp|png|jpe?g|gif|svg)$/i.test(f.path));
+            if (badImg) throw new Error(`Binary/doc image leaked into npm tarball: ${badImg.path}`);
+            const hasCli = pack.files.some(f => f.path === "dist/cli.js");
+            if (!hasCli) throw new Error("Missing dist/cli.js entry in npm tarball");
+          '
+
+      - name: Publish to npm with OIDC SLSA provenance
         run: npm publish --provenance --access public
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: gh release create "${TAG_NAME}" --generate-notes --verify-tag

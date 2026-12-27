@@ -119,11 +119,16 @@ const DIRECT_FILE_TOOLS = new Set([
   "search_file_content",
   "glob",
   "find_by_name",
+  "edit",
+  "multiedit",
+  "write",
+  "write_file",
   "open_file",
 ]);
 
 const SHELL_TOOLS = new Set([
   "bash",
+  "powershell",
   "shell",
   "shell_command",
   "exec_command",
@@ -634,7 +639,15 @@ function extractToolInput(payload: Record<string, unknown>): Record<string, unkn
 }
 
 function extractPostToolValue(payload: Record<string, unknown>): unknown {
-  for (const key of ["tool_response", "tool_output", "toolOutput", "output", "response", "result"]) {
+  for (const key of [
+    "tool_response",
+    "tool_output",
+    "toolOutput",
+    "output",
+    "response",
+    "result",
+    "error",
+  ]) {
     const val = payload[key];
     if (val !== undefined && val !== null) {
       return val;
@@ -893,6 +906,7 @@ export function evaluateHookPayload(
         stage: "pre",
         action: "allow",
         exitCode: 0,
+        ...(harness === "cursor" ? { stdoutJson: { permission: "allow" } } : {}),
         findings: [],
       };
     }
@@ -905,10 +919,8 @@ export function evaluateHookPayload(
       harness === "cursor"
         ? {
             permission: "deny",
-            decision: "deny",
-            userMessage: reason,
-            agentMessage: reason,
-            reason,
+            user_message: reason,
+            agent_message: reason,
           }
         : {
             decision: "deny",
@@ -956,6 +968,28 @@ export function evaluateHookPayload(
   }));
 
   if (harness === "claude") {
+    const eventName = String(payload["hook_event_name"] ?? payload["event"] ?? "");
+    if (eventName === "PostToolUseFailure") {
+      const warning =
+        `leakveil observed ${matches.length} leaked secret(s) in Claude Code PostToolUseFailure output ` +
+        `(${maskedFindings.map((f) => `${f.ruleId}:${f.fingerprint}`).join(", ")}). ` +
+        `PostToolUseFailure cannot replace raw error output; rotate exposed credentials immediately.`;
+      return {
+        harness,
+        stage: "post",
+        action: "observe",
+        exitCode: 0,
+        reason: warning,
+        stdoutJson: {
+          hookSpecificOutput: {
+            hookEventName: "PostToolUseFailure",
+            additionalContext: warning,
+          },
+        },
+        stderrMessage: warning,
+        findings: maskedFindings,
+      };
+    }
     return {
       harness,
       stage: "post",
@@ -977,6 +1011,8 @@ export function evaluateHookPayload(
     const reason =
       `leakveil detected and redacted ${matches.length} secret(s) in tool output. ` +
       `Rotate exposed credentials immediately. Redacted output:\n${redacted}`;
+    // Codex PostToolUse schema enforces additionalProperties: false (`#[serde(deny_unknown_fields)]`).
+    // Any extra field marks the hook Failed and exposes raw tool output to the model.
     return {
       harness,
       stage: "post",
@@ -986,8 +1022,6 @@ export function evaluateHookPayload(
       stdoutJson: {
         decision: "block",
         reason,
-        redactedOutput: redacted,
-        findings: maskedFindings,
       },
       findings: maskedFindings,
     };
@@ -1015,11 +1049,11 @@ export function evaluateHookPayload(
     };
   }
 
-  // Cursor postToolUse is observational only
+  // Cursor postToolUse is observational only for standard tools
   const warning =
     `leakveil observed ${matches.length} leaked secret(s) in Cursor postToolUse output ` +
     `(${maskedFindings.map((f) => `${f.ruleId}:${f.fingerprint}`).join(", ")}). ` +
-    `Cursor postToolUse is observational only and cannot rewrite tool output; rotate exposed credentials immediately.`;
+    `Cursor postToolUse cannot rewrite standard tool output; rotate exposed credentials immediately.`;
 
   return {
     harness: "cursor",
@@ -1028,9 +1062,7 @@ export function evaluateHookPayload(
     exitCode: 0,
     reason: warning,
     stdoutJson: {
-      observed: true,
-      warning,
-      findings: maskedFindings,
+      additional_context: warning,
     },
     stderrMessage: warning,
     findings: maskedFindings,
